@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS rezerwacja (
     id_samochodu INTEGER NOT NULL REFERENCES samochod(id_samochodu) ON DELETE RESTRICT,
     planowany_okres TSTZRANGE NOT NULL,
     data_zlozenia TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    akceptacja_regulamin BOOLEAN NOT NULL,
+    akceptacja_regulaminu BOOLEAN NOT NULL,
     id_kierownika_zgody INTEGER REFERENCES pracownik(id_pracownika) ON DELETE SET NULL,
     CONSTRAINT chk_rezerwacja_regulamin CHECK (akceptacja_regulaminu = TRUE),
     CONSTRAINT chk_rezerwacja_okres CHECK (NOT isempty(planowany_okres))
@@ -255,7 +255,8 @@ CREATE TABLE IF NOT EXISTS historia_kategorii (
     CONSTRAINT chk_historia_kategorii_liczba CHECK (liczba_spraw_12m >= 0)
 );
 
--- TODO: dodac indeks zlozony po kliencie i dacie przeliczenia
+CREATE INDEX IF NOT EXISTS idx_historia_kategorii_klient_data
+    ON historia_kategorii (id_klienta, data_przeliczenia DESC, id_wpisu DESC);
 
 -- ----------------------------------------------------------------------------
 -- MAGAZYN 6 (DFS005): Oplaty
