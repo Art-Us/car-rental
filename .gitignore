@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js & TypeScript
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Storage & Backups
+storage/scans/*
+!storage/scans/.gitkeep
+!storage/scans/demo-*.svg
+backups/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
