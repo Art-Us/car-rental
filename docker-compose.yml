@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: wypozyczalnia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wypozyczalnia
+      POSTGRES_PASSWORD: wypozyczalnia_haslo
+      POSTGRES_DB: wypozyczalnia
+      TZ: Europe/Warsaw
+      PGTZ: Europe/Warsaw
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wypozyczalnia -d wypozyczalnia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: wypozyczalnia-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wypozyczalnia-app
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://wypozyczalnia:wypozyczalnia_haslo@postgres:5432/wypozyczalnia
+      AUTH_SECRET: wypozyczalnia-rzeszow-prod-secret-2026-wsiz-isi
+      APP_URL: http://localhost:3000
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_FROM: "Wypożyczalnia Rzeszów <biuro@wypozyczalnia-rzeszow.pl>"
+      SCANS_STORAGE_DIR: /storage/scans
+      CRON_SECRET: cron-sekret-wypozyczalnia-2026
+      PAYMENT_WEBHOOK_SECRET: webhook-sekret-wypozyczalnia-2026
+      TZ: Europe/Warsaw
+    ports:
+      - "3000:3000"
+    volumes:
+      - scans_data:/storage/scans
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: wypozyczalnia-pgadmin
+    restart: unless-stopped
+    profiles: ["tools"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@wypozyczalnia-rzeszow.pl
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pg_data:
+  scans_data:
