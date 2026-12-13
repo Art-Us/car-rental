@@ -156,9 +156,9 @@ export function dopasujZdarzenie(
 
   // W3 = 1 -> sprawdzamy warunek W4 (bufor >= buforMin minut od wydania i zwrotu)
   const jedyny = kandydaci[0];
-  const zaBliskoPoczatku = jedyny.odstep_od_poczatku_min <= buforMin;
+  const zaBliskoPoczatku = jedyny.odstep_od_poczatku_min < buforMin;
   const zaBliskoKonca =
-    jedyny.odstep_do_konca_min !== null && jedyny.odstep_do_konca_min <= buforMin;
+    jedyny.odstep_do_konca_min !== null && jedyny.odstep_do_konca_min < buforMin;
 
   // W4 = N -> Reguła R5 (STREFA_BUFOROWA_30MIN)
   if (zaBliskoPoczatku || zaBliskoKonca) {

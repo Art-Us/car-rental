@@ -80,14 +80,34 @@ export function parsujCzasPolski(
     throw new Error(`Niepoprawna wartość daty/godziny: ${dataISO} ${godzinaHHMM}`);
   }
 
-  // Wstępna konwersja na UTC z przesunięciem strefy Europe/Warsaw (do dopracowania obsługa przejścia DST)
-  const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
-  const { offsetMin } = pobierzSkladowePL(probe);
-  const wynik = new Date(probe.getTime() - offsetMin * 60000);
-  if (wariantDST === "druga") {
-    return new Date(wynik.getTime() + 60 * 60000);
+  // W Polsce możliwe są wyłącznie dwa przesunięcia względem UTC: +120 min (CEST) i +60 min (CET)
+  const kandydatCEST = new Date(Date.UTC(year, month - 1, day, hour, minute, second) - 120 * 60000);
+  const kandydatCET = new Date(Date.UTC(year, month - 1, day, hour, minute, second) - 60 * 60000);
+
+  const pasuje = (d: Date) => {
+    const s = pobierzSkladowePL(d);
+    return (
+      s.year === year &&
+      s.month === month &&
+      s.day === day &&
+      s.hour === hour &&
+      s.minute === minute &&
+      s.second === second
+    );
+  };
+
+  const pasujeCEST = pasuje(kandydatCEST);
+  const pasujeCET = pasuje(kandydatCET);
+
+  if (pasujeCEST && pasujeCET) {
+    return wariantDST === "druga" ? kandydatCET : kandydatCEST;
   }
-  return wynik;
+  if (pasujeCEST) return kandydatCEST;
+  if (pasujeCET) return kandydatCET;
+
+  throw new Error(
+    `Godzina ${dataISO} ${godzinaHHMM} nie istnieje w strefie Europe/Warsaw (wiosenna zmiana czasu na letni).`,
+  );
 }
 
 /**
