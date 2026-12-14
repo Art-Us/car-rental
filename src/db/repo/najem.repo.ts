@@ -1,0 +1,571 @@
+import { db } from "@/db";
+import {
+  samochod,
+  samochod_punkt,
+  punkt_obslugi,
+  leasingodawca,
+  cennik,
+  rezerwacja,
+  rezerwacja_meta,
+  umowa_najmu,
+  umowa_kierowca,
+  korekta_godzin,
+  klient,
+  osoba,
+  oplata,
+  platnosc,
+  zawiadomienie,
+  historia_statusu,
+  slad_decyzyjny_sprawy,
+  wewnetrzne_uzycie,
+} from "@/db/schema";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { pobierzBiezacaKategorieKlienta } from "./zawiadomienia.repo";
+import { pobierzKonfiguracjeRegul } from "./konfiguracja.repo";
+import { formatujTstzrange, formatujDateISO, parsujTstzrange } from "@/domain/wspolne/czas";
+import { zapiszDziennikZdarzen } from "@/lib/audit";
+import type { AktywnaSesja } from "@/lib/auth/session";
+import { wymusPrzejscieStatusu } from "@/domain/proces4-zawiadomienia";
+
+/**
+ * Proces 1 (Najem i płatności) oraz Proces 2 (Klienci i flota) — repozytorium bazy danych.
+ */
+
+export async function pobierzAktywnyCennik(dataDzienISO: string) {
+  const rows = await db
+    .select()
+    .from(cennik)
+    .where(sql`${cennik.okres_obowiazywania} @> ${dataDzienISO}::date`)
+    .orderBy(desc(cennik.id_cennika))
+    .limit(1);
+
+  if (rows[0]) return rows[0];
+
+  const latest = await db.select().from(cennik).orderBy(desc(cennik.id_cennika)).limit(1);
+  if (!latest[0]) throw new Error("Brak zdefiniowanego cennika w bazie danych.");
+  return latest[0];
+}
+
+export async function utworzRezerwacje(
+  wejscie: {
+    id_klienta: number;
+    id_samochodu: number;
+    od: Date;
+    doDaty: Date;
+    id_punktu_odbioru: number;
+    id_punktu_zwrotu: number;
+    akceptacja_regulaminu: boolean;
+  },
+  sesja: AktywnaSesja | null,
+) {
+  if (!wejscie.akceptacja_regulaminu) {
+    throw new Error(
+      "Wymagana jest akceptacja regulaminu najmu wraz z zapisem o opłacie administracyjnej.",
+    );
+  }
+  if (wejscie.doDaty <= wejscie.od) {
+    throw new Error("Data zwrotu musi być późniejsza niż data odbioru.");
+  }
+
+  const [auto] = await db
+    .select()
+    .from(samochod)
+    .where(eq(samochod.id_samochodu, wejscie.id_samochodu))
+    .limit(1);
+
+  if (!auto || auto.stan === "WYCOFANY") {
+    throw new Error("Wybrany samochód nie jest dostępny w ofercie.");
+  }
+
+  const nowyZakres = formatujTstzrange(wejscie.od, wejscie.doDaty);
+
+  const katInfo = await pobierzBiezacaKategorieKlienta(wejscie.id_klienta);
+  const konfig = await pobierzKonfiguracjeRegul();
+  const aktCennik = await pobierzAktywnyCennik(formatujDateISO(wejscie.od));
+
+  const kaucjaBazowa = Number(aktCennik.kaucja_podstawowa);
+  const wymaganaKaucja =
+    katInfo.kategoria === "B"
+      ? Number((kaucjaBazowa * konfig.mnoznik_kaucji_b).toFixed(2))
+      : kaucjaBazowa;
+
+  // WF-08: Klient kategorii C wymaga ręcznej zgody kierownika (RODO art. 22)
+  const statusRezerwacji = katInfo.kategoria === "C" ? "OCZEKUJE_ZGODY" : "POTWIERDZONA";
+
+  const utworzona = await db.transaction(async (tx) => {
+    const [rez] = await tx
+      .insert(rezerwacja)
+      .values({
+        id_klienta: wejscie.id_klienta,
+        id_samochodu: wejscie.id_samochodu,
+        planowany_okres: nowyZakres,
+        akceptacja_regulaminu: true,
+        id_kierownika_zgody: null,
+      })
+      .returning();
+
+    await tx.insert(rezerwacja_meta).values({
+      id_rezerwacji: rez.id_rezerwacji,
+      id_punktu_odbioru: wejscie.id_punktu_odbioru,
+      id_punktu_zwrotu: wejscie.id_punktu_zwrotu,
+      status_rezerwacji: statusRezerwacji,
+      wymagana_kaucja: wymaganaKaucja.toFixed(2),
+    });
+
+    return rez;
+  });
+
+  await zapiszDziennikZdarzen({
+    sesja,
+    akcja: "UTWORZENIE_REZERWACJI",
+    tabela: "rezerwacja",
+    rekord_id: utworzona.id_rezerwacji,
+    po: {
+      kategoria_klienta: katInfo.kategoria,
+      status_rezerwacji: statusRezerwacji,
+      wymagana_kaucja: wymaganaKaucja,
+    },
+  });
+
+  return {
+    rezerwacja: utworzona,
+    kategoria: katInfo.kategoria,
+    status_rezerwacji: statusRezerwacji,
+    wymagana_kaucja: wymaganaKaucja,
+  };
+}
+
+/**
+ * WF-08: Decyzja kierownika dla rezerwacji klienta kategorii C (RODO art. 22).
+ */
+export async function decyzjaKierownikaORezerwacji(
+  idRezerwacji: number,
+  decyzja: "ZATWIERDZ" | "ODRZUC",
+  uzasadnienie: string,
+  sesja: AktywnaSesja,
+) {
+  if (!sesja.id_pracownika || sesja.rola !== "KIEROWNIK") {
+    throw new Error("Tylko kierownik może podjąć decyzję dla klienta kategorii C (WF-08).");
+  }
+
+  const [istniejaca] = await db
+    .select()
+    .from(rezerwacja_meta)
+    .where(eq(rezerwacja_meta.id_rezerwacji, idRezerwacji))
+    .limit(1);
+
+  if (!istniejaca) throw new Error("Nie znaleziono rezerwacji.");
+  if (istniejaca.status_rezerwacji !== "OCZEKUJE_ZGODY") {
+    throw new Error(`Rezerwacja ma już status ${istniejaca.status_rezerwacji}.`);
+  }
+
+  const nowyStatus = decyzja === "ZATWIERDZ" ? "POTWIERDZONA" : "ODRZUCONA";
+
+  await db.transaction(async (tx) => {
+    if (decyzja === "ZATWIERDZ") {
+      await tx
+        .update(rezerwacja)
+        .set({ id_kierownika_zgody: sesja.id_pracownika })
+        .where(eq(rezerwacja.id_rezerwacji, idRezerwacji));
+    }
+
+    await tx
+      .update(rezerwacja_meta)
+      .set({
+        status_rezerwacji: nowyStatus,
+        uzasadnienie_decyzji: uzasadnienie.trim() || "Decyzja kierownika",
+        data_decyzji: new Date(),
+      })
+      .where(eq(rezerwacja_meta.id_rezerwacji, idRezerwacji));
+  });
+
+  await zapiszDziennikZdarzen({
+    sesja,
+    akcja: decyzja === "ZATWIERDZ" ? "ZGODA_KIEROWNIKA_KAT_C" : "ODMOWA_KIEROWNIKA_KAT_C",
+    tabela: "rezerwacja",
+    rekord_id: idRezerwacji,
+    po: { status_rezerwacji: nowyStatus, uzasadnienie },
+  });
+}
+
+/**
+ * WF-05: Zawarcie umowy najmu z zablokowaniem cennika z dnia zawarcia umowy oraz
+ * naliczeniem opłaty najmu i kaucji (uwzględniając +50% dla kat. B).
+ */
+export async function zawrzyjUmoweZRezerwacji(
+  idRezerwacji: number,
+  dodatkowiKierowcyIds: number[],
+  sesja: AktywnaSesja,
+) {
+  const [rez] = await db
+    .select({
+      r: rezerwacja,
+      meta: rezerwacja_meta,
+      kl: klient,
+    })
+    .from(rezerwacja)
+    .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
+    .innerJoin(klient, eq(rezerwacja.id_klienta, klient.id_klienta))
+    .where(eq(rezerwacja.id_rezerwacji, idRezerwacji))
+    .limit(1);
+
+  if (!rez) throw new Error("Nie znaleziono rezerwacji.");
+  if (rez.meta.status_rezerwacji === "OCZEKUJE_ZGODY") {
+    throw new Error("Rezerwacja klienta kategorii C wymaga najpierw ręcznej zgody kierownika (WF-08).");
+  }
+  if (rez.meta.status_rezerwacji !== "POTWIERDZONA") {
+    throw new Error(
+      `Nie można zawrzeć umowy dla rezerwacji w statusie ${rez.meta.status_rezerwacji}.`,
+    );
+  }
+
+  const [istniejacaUmowa] = await db
+    .select({ id_umowy: umowa_najmu.id_umowy })
+    .from(umowa_najmu)
+    .where(eq(umowa_najmu.id_rezerwacji, idRezerwacji))
+    .limit(1);
+
+  if (istniejacaUmowa) {
+    throw new Error("Dla tej rezerwacji zawarto już umowę najmu.");
+  }
+
+  // WF-05: Cena i kaucja wyliczane ściśle wg cennika obowiązującego w dniu zawarcia umowy + kategoria klienta
+  const dzisISO = formatujDateISO(new Date());
+  const [aktCennik, katInfo, konfig] = await Promise.all([
+    pobierzAktywnyCennik(dzisISO),
+    pobierzBiezacaKategorieKlienta(rez.r.id_klienta),
+    pobierzKonfiguracjeRegul(),
+  ]);
+  const okres = parsujTstzrange(rez.r.planowany_okres);
+  const doby = Math.max(1, Math.ceil((okres.do.getTime() - okres.od.getTime()) / (1000 * 60 * 60 * 24)));
+  const kwotaNajmu = Number((doby * Number(aktCennik.stawka_doby)).toFixed(2));
+  const kaucjaBazowa = Number(aktCennik.kaucja_podstawowa);
+  const kwotaKaucji =
+    katInfo.kategoria === "B"
+      ? Number((kaucjaBazowa * konfig.mnoznik_kaucji_b).toFixed(2))
+      : kaucjaBazowa;
+
+  const rokMies = dzisISO.slice(0, 7).replace("-", "/");
+  const nrUmowy = `UM/${rokMies}/${String(rez.r.id_rezerwacji).padStart(4, "0")}`;
+
+  const umowa = await db.transaction(async (tx) => {
+    const [nowaUm] = await tx
+      .insert(umowa_najmu)
+      .values({
+        id_rezerwacji: rez.r.id_rezerwacji,
+        nr_umowy: nrUmowy,
+        id_cennika: aktCennik.id_cennika,
+        data_zawarcia: new Date(),
+      })
+      .returning();
+
+    await tx
+      .update(rezerwacja_meta)
+      .set({ status_rezerwacji: "ZREALIZOWANA" })
+      .where(eq(rezerwacja_meta.id_rezerwacji, rez.r.id_rezerwacji));
+
+    const kierowcySet = new Set<number>(dodatkowiKierowcyIds);
+    if (rez.kl.id_osoby) kierowcySet.add(rez.kl.id_osoby);
+    for (const idOs of kierowcySet) {
+      await tx
+        .insert(umowa_kierowca)
+        .values({ id_umowy: nowaUm.id_umowy, id_osoby: idOs })
+        .onConflictDoNothing();
+    }
+
+    await tx.insert(oplata).values([
+      {
+        id_umowy: nowaUm.id_umowy,
+        id_zawiadomienia: null,
+        rodzaj: "NAJEM",
+        kwota: kwotaNajmu.toFixed(2),
+      },
+      {
+        id_umowy: nowaUm.id_umowy,
+        id_zawiadomienia: null,
+        rodzaj: "KAUCJA",
+        kwota: kwotaKaucji.toFixed(2),
+      },
+    ]);
+
+    return nowaUm;
+  });
+
+  await zapiszDziennikZdarzen({
+    sesja,
+    akcja: "ZAWARCIE_UMOWY",
+    tabela: "umowa_najmu",
+    rekord_id: umowa.id_umowy,
+    po: { nr_umowy: nrUmowy, id_cennika: aktCennik.id_cennika, kwotaNajmu, kwotaKaucji },
+  });
+
+  return umowa;
+}
+
+/**
+ * WF-06: Zapis faktycznego wydania/zwrotu co do minuty lub korekta zapisanej godziny
+ * z OBOWIĄZKOWYM powodem wpisywanym do `korekta_godzin`.
+ */
+export async function zapiszLubSkorygujGodzineUmowy(
+  idUmowy: number,
+  pole: "faktyczne_wydanie" | "faktyczny_zwrot",
+  nowaWartosc: Date,
+  powod: string | null,
+  sesja: AktywnaSesja,
+) {
+  if (!sesja.id_pracownika) throw new Error("Wymagane uprawnienia pracownika.");
+
+  const [um] = await db
+    .select({ u: umowa_najmu, r: rezerwacja })
+    .from(umowa_najmu)
+    .innerJoin(rezerwacja, eq(umowa_najmu.id_rezerwacji, rezerwacja.id_rezerwacji))
+    .where(eq(umowa_najmu.id_umowy, idUmowy))
+    .limit(1);
+
+  if (!um) throw new Error("Nie znaleziono umowy najmu.");
+
+  const staraWartosc = um.u[pole];
+  const toKorekta = staraWartosc !== null;
+
+  if (toKorekta && (!powod || powod.trim().length < 5)) {
+    throw new Error(
+      "Zmiana wcześniej zapisanej godziny wydania/zwrotu wymaga podania powodu (min. 5 znaków — WF-06).",
+    );
+  }
+
+  if (pole === "faktyczny_zwrot") {
+    const wydanie = um.u.faktyczne_wydanie;
+    if (!wydanie) {
+      throw new Error("Najpierw należy zapisać faktyczną godzinę wydania pojazdu.");
+    }
+    if (nowaWartosc <= wydanie) {
+      throw new Error("Godzina zwrotu musi być późniejsza niż godzina wydania.");
+    }
+  } else if (pole === "faktyczne_wydanie" && um.u.faktyczny_zwrot) {
+    if (nowaWartosc >= um.u.faktyczny_zwrot) {
+      throw new Error("Godzina wydania musi być wcześniejsza niż zapisana godzina zwrotu.");
+    }
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(umowa_najmu)
+      .set(
+        pole === "faktyczne_wydanie"
+          ? { faktyczne_wydanie: nowaWartosc }
+          : { faktyczny_zwrot: nowaWartosc },
+      )
+      .where(eq(umowa_najmu.id_umowy, idUmowy));
+
+    // Sprawdź czy pojazd ma jakąkolwiek aktywną umowę w toku (wydaną bez zwrotu),
+    // aby korekta starej umowy nie nadpisała bieżącego stanu pojazdu
+    const otwarteUmowyAuta = await tx
+      .select({ id_umowy: umowa_najmu.id_umowy })
+      .from(umowa_najmu)
+      .innerJoin(rezerwacja, eq(umowa_najmu.id_rezerwacji, rezerwacja.id_rezerwacji))
+      .where(
+        and(
+          eq(rezerwacja.id_samochodu, um.r.id_samochodu),
+          isNotNull(umowa_najmu.faktyczne_wydanie),
+          isNull(umowa_najmu.faktyczny_zwrot),
+        ),
+      )
+      .limit(1);
+
+    await tx
+      .update(samochod)
+      .set({ stan: otwarteUmowyAuta[0] ? "WYNAJETY" : "DOSTEPNY" })
+      .where(eq(samochod.id_samochodu, um.r.id_samochodu));
+
+    if (toKorekta) {
+      await tx.insert(korekta_godzin).values({
+        id_umowy: idUmowy,
+        pole,
+        stara_wartosc: staraWartosc,
+        nowa_wartosc: nowaWartosc,
+        powod: powod!.trim(),
+        id_pracownika: sesja.id_pracownika!,
+      });
+    }
+  });
+
+  await zapiszDziennikZdarzen({
+    sesja,
+    akcja: toKorekta ? "KOREKTA_GODZIN_UMOWY" : "ZAPIS_WYDANIA_ZWROTU",
+    tabela: "umowa_najmu",
+    rekord_id: idUmowy,
+    przed: { [pole]: staraWartosc },
+    po: { [pole]: nowaWartosc, powod },
+  });
+}
+
+/**
+ * Webhook operatora płatności (WF-07 + Proces 4.7 zamknięcie sprawy po pełnej wpłacie).
+ */
+export async function zarejestrujWplateZWebhooka(wejscie: {
+  id_oplaty: number;
+  kwota: number;
+  id_transakcji_operatora: string;
+}) {
+  if (!Number.isFinite(wejscie.kwota) || wejscie.kwota <= 0) {
+    throw new Error("Kwota wpłaty musi być dodatnia.");
+  }
+  if (!wejscie.id_transakcji_operatora.trim()) {
+    throw new Error("Brak identyfikatora transakcji operatora.");
+  }
+
+  // Idempotentność webhooka: powtórne dostarczenie tej samej transakcji nie rzuca błędu
+  const [istniejacaTx] = await db
+    .select()
+    .from(platnosc)
+    .where(eq(platnosc.id_transakcji_operatora, wejscie.id_transakcji_operatora))
+    .limit(1);
+
+  if (istniejacaTx) {
+    return {
+      platnosc: istniejacaTx,
+      suma: Number(istniejacaTx.kwota),
+      oplaconaWCalosci: true,
+      zamknietoSprawe: false,
+      idempotent: true,
+    };
+  }
+
+  const [op] = await db
+    .select()
+    .from(oplata)
+    .where(eq(oplata.id_oplaty, wejscie.id_oplaty))
+    .limit(1);
+
+  if (!op) throw new Error("Nie znaleziono opłaty.");
+
+  const wynik = await db.transaction(async (tx) => {
+    const [nowaPl] = await tx
+      .insert(platnosc)
+      .values({
+        id_oplaty: op.id_oplaty,
+        id_transakcji_operatora: wejscie.id_transakcji_operatora,
+        kwota: wejscie.kwota.toFixed(2),
+      })
+      .returning();
+
+    const wszystkieWplaty = await tx
+      .select()
+      .from(platnosc)
+      .where(eq(platnosc.id_oplaty, op.id_oplaty));
+
+    const suma = wszystkieWplaty.reduce((acc, p) => acc + Number(p.kwota), 0);
+    const oplaconaWCalosci = suma + 0.001 >= Number(op.kwota);
+    let zamknietoSprawe = false;
+
+    // Jeśli to opłata administracyjna i została w pełni opłacona -> zamknij sprawę (STD: OBCIAZONA -> ZAMKNIETA)
+    if (oplaconaWCalosci && op.id_zawiadomienia) {
+      const [zaw] = await tx
+        .select()
+        .from(zawiadomienie)
+        .where(eq(zawiadomienie.id_zawiadomienia, op.id_zawiadomienia))
+        .limit(1);
+
+      if (zaw && zaw.status === "OBCIAZONA") {
+        wymusPrzejscieStatusu("OBCIAZONA", "ZAMKNIETA");
+        await tx
+          .update(zawiadomienie)
+          .set({ status: "ZAMKNIETA" })
+          .where(eq(zawiadomienie.id_zawiadomienia, zaw.id_zawiadomienia));
+
+        await tx.insert(historia_statusu).values({
+          id_zawiadomienia: zaw.id_zawiadomienia,
+          status_z: "OBCIAZONA",
+          status_do: "ZAMKNIETA",
+          id_pracownika: null,
+        });
+
+        await tx.insert(slad_decyzyjny_sprawy).values({
+          id_zawiadomienia: zaw.id_zawiadomienia,
+          etap_dfd: "4.7",
+          regula_pspec: "STD/OBCIAZONA->ZAMKNIETA",
+          opis: `Zaksięgowano pełną wpłatę opłaty administracyjnej (${suma.toFixed(2)} PLN, ref: ${wejscie.id_transakcji_operatora}). Sprawa zamknięta automatycznie.`,
+        });
+        zamknietoSprawe = true;
+      }
+    }
+
+    return { platnosc: nowaPl, suma, oplaconaWCalosci, zamknietoSprawe, idempotent: false };
+  });
+
+  await zapiszDziennikZdarzen({
+    sesja: null,
+    akcja: "WEBHOOK_PLATNOSCI",
+    tabela: "platnosc",
+    rekord_id: wynik.platnosc.id_platnosci,
+    po: {
+      id_oplaty: op.id_oplaty,
+      kwota: wejscie.kwota,
+      zamknietoSprawe: wynik.zamknietoSprawe,
+    },
+  });
+
+  return wynik;
+}
+
+export async function pobierzFloteZPunktami() {
+  const rows = await db
+    .select({
+      sam: samochod,
+      meta: samochod_punkt,
+      pkt: punkt_obslugi,
+      leas: leasingodawca,
+    })
+    .from(samochod)
+    .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
+    .leftJoin(punkt_obslugi, eq(samochod_punkt.id_punktu, punkt_obslugi.id_punktu))
+    .leftJoin(leasingodawca, eq(samochod.id_leasingodawcy, leasingodawca.id_leasingodawcy))
+    .orderBy(samochod.id_samochodu);
+
+  return rows;
+}
+
+export async function dodajWewnetrzneUzycie(
+  wejscie: {
+    id_samochodu: number;
+    id_pracownika: number;
+    od: Date;
+    doDaty: Date;
+    cel: string;
+  },
+  sesja: AktywnaSesja,
+) {
+  if (wejscie.doDaty <= wejscie.od) {
+    throw new Error("Czas zakończenia wewnętrznego użycia musi być późniejszy niż rozpoczęcia.");
+  }
+
+  try {
+    const [nowe] = await db
+      .insert(wewnetrzne_uzycie)
+      .values({
+        id_samochodu: wejscie.id_samochodu,
+        id_pracownika: wejscie.id_pracownika,
+        okres: formatujTstzrange(wejscie.od, wejscie.doDaty),
+        cel: wejscie.cel.trim(),
+      })
+      .returning();
+
+    await zapiszDziennikZdarzen({
+      sesja,
+      akcja: "DODANIE_WEWNETRZNEGO_UZYCIA",
+      tabela: "wewnetrzne_uzycie",
+      rekord_id: nowe.id_uzycia,
+      po: wejscie,
+    });
+
+    return nowe;
+  } catch (err: unknown) {
+    const pgErr = err as { code?: string; cause?: { code?: string } };
+    if (pgErr?.code === "23P01" || pgErr?.cause?.code === "23P01") {
+      throw new Error(
+        "Kolizja terminów! Ten samochód ma już zarejestrowane wewnętrzne użycie w nakładającym się czasie (ograniczenie GiST EXCLUDE w PostgreSQL).",
+      );
+    }
+    throw err;
+  }
+}
