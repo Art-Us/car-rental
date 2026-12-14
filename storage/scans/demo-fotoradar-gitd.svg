@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 820" width="600" height="820">
+  <rect width="600" height="820" fill="#fbfaf7" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="30" y="30" width="540" height="75" fill="#1e293b" rx="4"/>
+  <text x="50" y="62" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="bold">GŁÓWNY INSPEKTORAT TRANSPORTU DROGOWEGO (CANARD)</text>
+  <text x="50" y="86" fill="#cbd5e1" font-family="Arial, sans-serif" font-size="11">Centrum Automatycznego Nadzoru nad Ruchem Drogowym • al. Jerozolimskie 94, Warszawa</text>
+
+  <text x="415" y="135" fill="#334155" font-family="Arial, sans-serif" font-size="12">Warszawa, 02.12.2026 r.</text>
+  <text x="40" y="160" fill="#0f172a" font-family="Arial, sans-serif" font-size="13" font-weight="bold">Sygnatura: CANARD/2026/RZ/88421</text>
+
+  <text x="115" y="210" fill="#0f172a" font-family="Arial, sans-serif" font-size="16" font-weight="bold">WEZWANIE DO WSKAZANIA KIERUJĄCEGO POJAZDEM</text>
+  <line x1="40" y1="224" x2="560" y2="224" stroke="#94a3b8" stroke-width="1"/>
+
+  <text x="40" y="255" fill="#1e293b" font-family="Arial, sans-serif" font-size="12">Na podstawie art. 78 ust. 4 ustawy Prawo o ruchu drogowym wzywamy właściciela</text>
+  <text x="40" y="274" fill="#1e293b" font-family="Arial, sans-serif" font-size="12">lub posiadacza pojazdu do wskazania osoby, której powierzono pojazd:</text>
+
+  <rect x="40" y="295" width="520" height="190" fill="#f1f5f9" stroke="#cbd5e1" rx="4"/>
+  <text x="60" y="325" fill="#0f172a" font-family="Arial, sans-serif" font-size="13" font-weight="bold">Numer rejestracyjny:  RZ 4581A</text>
+  <text x="60" y="352" fill="#0f172a" font-family="Arial, sans-serif" font-size="13">Data i godzina zdarzenia:  2026-11-20  godz. 14:32</text>
+  <text x="60" y="379" fill="#0f172a" font-family="Arial, sans-serif" font-size="13">Miejsce zdarzenia:  Rzeszów, al. Armii Krajowej (DK94)</text>
+  <text x="60" y="406" fill="#b91c1c" font-family="Arial, sans-serif" font-size="13" font-weight="bold">Naruszenie:  Przekroczenie prędkości o +55 km/h (105 / 50 km/h)</text>
+  <text x="60" y="433" fill="#0f172a" font-family="Arial, sans-serif" font-size="13">Termin odpowiedzi:  7 dni od dnia doręczenia pisma</text>
+  <text x="60" y="462" fill="#475569" font-family="Arial, sans-serif" font-size="11">Urządzenie rejestrujące: Fotorapid CM nr fabr. 4412 (ważna legalizacja)</text>
+
+  <rect x="40" y="510" width="520" height="150" fill="#0f172a" rx="4"/>
+  <text x="190" y="575" fill="#94a3b8" font-family="monospace" font-size="14">[ DOWÓD FOTOGRAFICZNY FOTORADARU ]</text>
+  <text x="165" y="605" fill="#f8fafc" font-family="monospace" font-size="15">RZ 4581A  |  105 km/h  |  2026-11-20 14:32:18</text>
+  <text x="200" y="632" fill="#ef4444" font-family="monospace" font-size="12">LIMIT: 50 km/h   PRZEKROCZENIE: +55 km/h</text>
+
+  <text x="40" y="705" fill="#334155" font-family="Arial, sans-serif" font-size="11">POUCZENIE: Niewskazanie w terminie osoby, której powierzono pojazd, stanowi</text>
+  <text x="40" y="723" fill="#334155" font-family="Arial, sans-serif" font-size="11">wykroczenie z art. 96 § 3 Kodeksu wykroczeń zagrożone grzywną.</text>
+
+  <text x="360" y="780" fill="#1e293b" font-family="Arial, sans-serif" font-size="11" font-style="italic">Pieczęć elektroniczna GITD CANARD</text>
+</svg>
