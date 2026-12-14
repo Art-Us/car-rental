@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { cennik } from "@/db/schema";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { zapiszDziennikZdarzen } from "@/lib/audit";
+import { przyjaznyBladSerwera } from "@/lib/http";
 
 const cennikSchema = z
   .object({
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ cennik: nowy }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Błąd dodawania cennika.";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd dodawania cennika.");
+    return NextResponse.json({ error: komunikat }, { status });
   }
 }

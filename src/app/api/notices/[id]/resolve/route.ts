@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { rozstrzygnijWyjasnienie } from "@/db/repo/zawiadomienia.repo";
+import { parsujDodatnieId } from "@/lib/http";
 
 export async function POST(
   request: Request,
@@ -13,7 +14,7 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    const idNum = Number(id);
+    const idNum = parsujDodatnieId(id);
     if (!idNum) return NextResponse.json({ error: "Niepoprawne ID zawiadomienia." }, { status: 400 });
     const body = await request.json();
     const notatka = String(body.notatka || "Ręczna weryfikacja specjalisty").trim();

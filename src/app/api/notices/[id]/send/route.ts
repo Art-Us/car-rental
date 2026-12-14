@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { zarejestrujWysylkeIObciarz } from "@/db/repo/zawiadomienia.repo";
 import { KANALY_WYSYLKI, type KanalWysylki } from "@/domain/proces4-zawiadomienia";
+import { parsujDodatnieId } from "@/lib/http";
 
 export async function POST(
   request: Request,
@@ -14,7 +15,7 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    const idNum = Number(id);
+    const idNum = parsujDodatnieId(id);
     if (!idNum) return NextResponse.json({ error: "Niepoprawne ID zawiadomienia." }, { status: 400 });
     const body = await request.json();
     const kanal = String(body.kanal || "E_DORECZENIA") as KanalWysylki;

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { zawiadomienie } from "@/db/schema";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { odczytajPlikSkanu } from "@/lib/storage";
+import { parsujDodatnieId } from "@/lib/http";
 
 /**
  * Chroniony dostęp do skanu zawiadomienia (WF-09, WN-04).
@@ -25,7 +26,7 @@ export async function GET(
     const url = new URL(request.url);
     sciezka = url.searchParams.get("file") || "demo-fotoradar-gitd.svg";
   } else {
-    const idNum = Number(id);
+    const idNum = parsujDodatnieId(id);
     if (!idNum) {
       return NextResponse.json({ error: "Niepoprawne ID zawiadomienia." }, { status: 400 });
     }

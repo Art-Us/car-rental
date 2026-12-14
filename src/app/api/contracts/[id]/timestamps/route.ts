@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { zapiszLubSkorygujGodzineUmowy } from "@/db/repo/najem.repo";
 import { parsujCzasPolski } from "@/domain/wspolne/czas";
+import { parsujDodatnieId } from "@/lib/http";
 
 export async function POST(
   request: Request,
@@ -14,7 +15,7 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    const idNum = Number(id);
+    const idNum = parsujDodatnieId(id);
     if (!idNum) return NextResponse.json({ error: "Niepoprawne ID umowy." }, { status: 400 });
     const body = await request.json();
     const pole = body.pole;

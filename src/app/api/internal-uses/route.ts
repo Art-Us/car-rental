@@ -3,6 +3,7 @@ import { z } from "zod";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { dodajWewnetrzneUzycie } from "@/db/repo/najem.repo";
 import { parsujCzasPolski } from "@/domain/wspolne/czas";
+import { przyjaznyBladSerwera } from "@/lib/http";
 
 const uzycieSchema = z.object({
   id_samochodu: z.coerce.number().int().positive("Wybierz samochód"),
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ uzycie: nowe }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Błąd dodawania wewnętrznego użycia.";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd dodawania wewnętrznego użycia.");
+    return NextResponse.json({ error: komunikat }, { status });
   }
 }

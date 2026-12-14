@@ -6,6 +6,7 @@ import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { zarejestrujIDopasujZawiadomienie } from "@/db/repo/zawiadomienia.repo";
 import { parsujCzasPolski, formatujDateISO, policzDniRoboczeDo } from "@/domain/wspolne/czas";
 import { zapiszPlikSkanu } from "@/lib/storage";
+import { przyjaznyBladSerwera } from "@/lib/http";
 
 export async function GET() {
   // WN-04: Pracownik punktu NIE MA dostępu do zawiadomień!
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(wynik, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Błąd rejestracji zawiadomienia.";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd rejestracji zawiadomienia.");
+    return NextResponse.json({ error: komunikat }, { status });
   }
 }

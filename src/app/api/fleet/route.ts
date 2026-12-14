@@ -5,6 +5,7 @@ import { samochod, samochod_punkt } from "@/db/schema";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { pobierzFloteZPunktami } from "@/db/repo/najem.repo";
 import { zapiszDziennikZdarzen } from "@/lib/audit";
+import { przyjaznyBladSerwera } from "@/lib/http";
 
 const nowySamochodSchema = z.object({
   nr_rejestracyjny: z.string().trim().min(4).max(20),
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ samochod: dodany }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Błąd dodawania samochodu.";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd dodawania samochodu.");
+    return NextResponse.json({ error: komunikat }, { status });
   }
 }

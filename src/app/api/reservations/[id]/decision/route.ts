@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { decyzjaKierownikaORezerwacji } from "@/db/repo/najem.repo";
+import { parsujDodatnieId } from "@/lib/http";
 
 export async function POST(
   request: Request,
@@ -13,8 +14,8 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    const idNum = Number(id);
-    if (Number.isNaN(idNum)) return NextResponse.json({ error: "Niepoprawne ID rezerwacji." }, { status: 400 });
+    const idNum = parsujDodatnieId(id);
+    if (!idNum) return NextResponse.json({ error: "Niepoprawne ID rezerwacji." }, { status: 400 });
     const body = await request.json();
     if (body.decyzja !== "ZATWIERDZ" && body.decyzja !== "ODRZUC") {
       return NextResponse.json({ error: "Wybierz ZATWIERDZ lub ODRZUC." }, { status: 400 });

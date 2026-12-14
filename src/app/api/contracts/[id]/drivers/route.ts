@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { umowa_najmu, umowa_kierowca, osoba } from "@/db/schema";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
+import { parsujDodatnieId } from "@/lib/http";
 import { zapiszDziennikZdarzen } from "@/lib/audit";
 
 /**
@@ -18,7 +19,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const idUmowy = Number(id);
+  const idUmowy = parsujDodatnieId(id);
   if (!idUmowy) {
     return NextResponse.json({ error: "Niepoprawne ID umowy." }, { status: 400 });
   }
@@ -67,9 +68,9 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const idUmowy = Number(id);
+  const idUmowy = parsujDodatnieId(id);
   const url = new URL(request.url);
-  const idOsoby = Number(url.searchParams.get("id_osoby") || "");
+  const idOsoby = parsujDodatnieId(url.searchParams.get("id_osoby") || "");
 
   if (!idUmowy || !idOsoby) {
     return NextResponse.json({ error: "Niepoprawne parametry." }, { status: 400 });

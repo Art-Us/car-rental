@@ -4,6 +4,7 @@ import { pobierzSzczegolySprawy } from "@/db/repo/zawiadomienia.repo";
 import { generujDokumentWskazania } from "@/domain/proces4-zawiadomienia/4.4-dokument";
 import { wygenerujPdfWskazania } from "@/lib/pdf";
 import { ETYKIETY_ROL, type RolaUzytkownika } from "@/domain/wspolne/rbac";
+import { parsujDodatnieId } from "@/lib/http";
 
 /**
  * Generator PDF oficjalnego pisma "Wskazanie kierującego" (Proces 4.4 / WF-14, RODO minimalizacja).
@@ -18,7 +19,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const idNum = Number(id);
+  const idNum = parsujDodatnieId(id);
   if (!idNum) return NextResponse.json({ error: "Niepoprawne ID zawiadomienia." }, { status: 400 });
   const szczegoly = await pobierzSzczegolySprawy(idNum);
   if (!szczegoly) {

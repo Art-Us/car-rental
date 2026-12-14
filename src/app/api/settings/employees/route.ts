@@ -5,6 +5,7 @@ import { pracownik, konto_autoryzacja } from "@/db/schema";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { haszujHaslo, generujSekretTOTP } from "@/lib/auth/crypto";
 import { zapiszDziennikZdarzen } from "@/lib/audit";
+import { przyjaznyBladSerwera } from "@/lib/http";
 
 const pracownikSchema = z.object({
   imie: z.string().trim().min(2, "Imię musi mieć min. 2 znaki").max(100),
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ pracownik: nowy, totp_sekret: sekret }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Błąd tworzenia konta pracownika.";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd tworzenia konta pracownika.");
+    return NextResponse.json({ error: komunikat }, { status });
   }
 }
