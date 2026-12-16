@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/db";
 import { punkt_obslugi } from "@/db/schema";
 import { pobierzFloteZPunktami, pobierzAktywnyCennik } from "@/db/repo/najem.repo";
+import { pobierzKonfiguracjeRegul } from "@/db/repo/konfiguracja.repo";
 import { pobierzBiezacaKategorieKlienta } from "@/db/repo/zawiadomienia.repo";
 import { pobierzSesje } from "@/lib/auth/session";
 import { formatujDateISO } from "@/domain/wspolne/czas";
@@ -17,10 +18,11 @@ export default async function RezerwacjaPublicPage({
   searchParams: Promise<{ samochod?: string }>;
 }) {
   const params = await searchParams;
-  const [flota, punkty, aktCennik, sesja] = await Promise.all([
+  const [flota, punkty, aktCennik, konfig, sesja] = await Promise.all([
     pobierzFloteZPunktami(),
     db.select().from(punkt_obslugi),
     pobierzAktywnyCennik(formatujDateISO(new Date())),
+    pobierzKonfiguracjeRegul(),
     pobierzSesje(),
   ]);
 
@@ -76,7 +78,7 @@ export default async function RezerwacjaPublicPage({
         ) : (
           <RezerwacjaOnlineForm
             auta={flota
-              .filter((f) => f.sam.stan !== "WYCOFANY")
+              .filter((f) => f.sam.stan !== "WYCOFANY" && f.sam.stan !== "SERWIS")
               .map((f) => ({
                 id_samochodu: f.sam.id_samochodu,
                 nazwa: `${f.sam.marka} ${f.sam.model}`,
@@ -89,6 +91,7 @@ export default async function RezerwacjaPublicPage({
             domyslneAutoId={params.samochod ? Number(params.samochod) : undefined}
             stawkaDoby={Number(aktCennik.stawka_doby)}
             kaucjaBazowa={Number(aktCennik.kaucja_podstawowa)}
+            mnoznikKaucjiB={konfig.mnoznik_kaucji_b}
             oplataAdm={Number(aktCennik.oplata_administracyjna)}
             kategoriaKlienta={kategoriaKlienta}
           />

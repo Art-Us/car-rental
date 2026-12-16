@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, MapPin } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, MapPin } from "lucide-react";
 
 interface AutoOpcja {
   id_samochodu: number;
@@ -19,6 +19,7 @@ export function RezerwacjaOnlineForm({
   domyslneAutoId,
   stawkaDoby,
   kaucjaBazowa,
+  mnoznikKaucjiB = 1.5,
   oplataAdm,
   kategoriaKlienta,
 }: {
@@ -27,6 +28,7 @@ export function RezerwacjaOnlineForm({
   domyslneAutoId?: number;
   stawkaDoby: number;
   kaucjaBazowa: number;
+  mnoznikKaucjiB?: number;
   oplataAdm: number;
   kategoriaKlienta: "A" | "B" | "C";
 }) {
@@ -54,7 +56,9 @@ export function RezerwacjaOnlineForm({
   const liczbaDob =
     msKoniec > msStart ? Math.max(1, Math.ceil((msKoniec - msStart) / 86400000)) : 1;
   const szacowanyNajem = liczbaDob * stawkaDoby;
-  const szacowanaKaucja = kategoriaKlienta === "B" ? kaucjaBazowa * 1.5 : kaucjaBazowa;
+  const szacowanaKaucja =
+    kategoriaKlienta === "B" ? Number((kaucjaBazowa * mnoznikKaucjiB).toFixed(2)) : kaucjaBazowa;
+  const razemPrzyRezerwacji = Number((szacowanyNajem + szacowanaKaucja).toFixed(2));
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -82,15 +86,21 @@ export function RezerwacjaOnlineForm({
         return;
       }
 
+      if (data.wymaga_platnosci_teraz && data.rezerwacja?.id_rezerwacji) {
+        router.push(`/panel-klienta/platnosc-rezerwacji/${data.rezerwacja.id_rezerwacji}`);
+        router.refresh();
+        return;
+      }
+
       setKomunikat(
         data.status_rezerwacji === "OCZEKUJE_ZGODY"
-          ? "Rezerwacja została przekazana do indywidualnej akceptacji kierownika."
-          : "Rezerwacja została potwierdzona.",
+          ? "Rezerwacja została przekazana do indywidualnej akceptacji kierownika. Opłata będzie dostępna po zatwierdzeniu."
+          : "Rezerwacja została utworzona.",
       );
       setTimeout(() => {
         router.push("/panel-klienta");
         router.refresh();
-      }, 1200);
+      }, 1400);
     } finally {
       setLadowanie(false);
     }
@@ -244,9 +254,14 @@ export function RezerwacjaOnlineForm({
         <button
           type="submit"
           disabled={ladowanie}
-          className="w-full rounded-xl bg-neutral-900 py-3 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50 transition cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-900 py-3 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50 transition cursor-pointer"
         >
-          {ladowanie ? "Przetwarzanie..." : "Potwierdź rezerwację"}
+          {kategoriaKlienta !== "C" && <CreditCard className="h-4 w-4" />}
+          {ladowanie
+            ? "Przetwarzanie..."
+            : kategoriaKlienta === "C"
+              ? "Wyślij prośbę o rezerwację"
+              : `Rezerwuj i przejdź do płatności (${razemPrzyRezerwacji.toFixed(2)} zł)`}
         </button>
       </div>
 
@@ -289,15 +304,24 @@ export function RezerwacjaOnlineForm({
                 </span>
               </div>
               <div className="flex justify-between text-neutral-600">
-                <span>Kaucja zwrotna</span>
+                <span>
+                  Kaucja zwrotna{kategoriaKlienta === "B" ? " (podwyższona)" : ""}
+                </span>
                 <span className="font-medium text-neutral-900 tabular-nums">
                   {szacowanaKaucja.toFixed(2)} zł
                 </span>
               </div>
               <div className="flex justify-between border-t border-neutral-100 pt-3 text-sm font-semibold text-neutral-900">
-                <span>Szacowany koszt najmu</span>
-                <span className="tabular-nums">{szacowanyNajem.toFixed(2)} zł</span>
+                <span>
+                  {kategoriaKlienta === "C" ? "Kwota po akceptacji" : "Razem przy rezerwacji"}
+                </span>
+                <span className="tabular-nums">{razemPrzyRezerwacji.toFixed(2)} zł</span>
               </div>
+              <p className="pt-1 text-[11px] text-neutral-400 leading-relaxed">
+                {kategoriaKlienta === "C"
+                  ? "Nie pobieramy opłaty przed decyzją kierownika. Po zatwierdzeniu opłacisz rezerwację w swoim panelu."
+                  : "Opłata online natychmiast potwierdza rezerwację. Kaucja wraca na konto po zwrocie pojazdu."}
+              </p>
             </div>
           </div>
         </div>

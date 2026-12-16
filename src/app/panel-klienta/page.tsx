@@ -20,7 +20,8 @@ import { pobierzZdjecieSamochodu } from "@/lib/car-images";
 import { LogoutButton } from "@/components/logout-button";
 import { StatusSprawyBadge } from "@/components/badges";
 import { ReklamacjaKlientaForm } from "@/components/reklamacja-klienta-form";
-import { Car, CheckCircle2, Clock, ArrowRight } from "lucide-react";
+import { AnulujRezerwacjeButton } from "@/components/anuluj-rezerwacje-button";
+import { Car, CheckCircle2, Clock, ArrowRight, CreditCard } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +72,9 @@ export default async function PanelKlientaPage() {
     wplatyMapa.set(p.id_oplaty, (wplatyMapa.get(p.id_oplaty) ?? 0) + Number(p.kwota));
   }
 
+  const nieoplaconeRezerwacje = rezerwacjeRows.filter(
+    ({ meta }) => meta.status_rezerwacji === "OCZEKUJE_PLATNOSCI" && !meta.oplacona,
+  );
 
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -98,6 +102,32 @@ export default async function PanelKlientaPage() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-8 space-y-10">
+        {/* Baner dla nieopłaconych rezerwacji */}
+        {nieoplaconeRezerwacje.length > 0 && (
+          <div className="rounded-2xl border border-amber-200/90 bg-amber-50/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <CreditCard className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-sm font-semibold text-neutral-900">
+                  {nieoplaconeRezerwacje.length === 1
+                    ? "Jedna rezerwacja czeka na opłacenie"
+                    : `Rezerwacje czekające na opłacenie (${nieoplaconeRezerwacje.length})`}
+                </div>
+                <p className="text-xs text-neutral-600 mt-0.5">
+                  Dokończ płatność online, aby potwierdzić rezerwację przed odbiorem samochodu.
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`/panel-klienta/platnosc-rezerwacji/${nieoplaconeRezerwacje[0].rez.id_rezerwacji}`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 shrink-0 self-start sm:self-auto transition"
+            >
+              Opłać teraz
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+
         {/* Opłaty */}
         <section className="space-y-4">
           <h1 className="text-xl font-semibold tracking-tight text-neutral-900">
@@ -228,10 +258,45 @@ export default async function PanelKlientaPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {rezerwacjeRows.map(({ rez, meta, sam, um }) => {
               const okres = parsujTstzrange(rez.planowany_okres);
+              const status = meta.status_rezerwacji;
+              const czekaNaPlatnosc = status === "OCZEKUJE_PLATNOSCI" && !meta.oplacona;
+              const czekaNaZgode = status === "OCZEKUJE_ZGODY";
+              const kwotaNajmu = meta.kwota_najmu ? Number(meta.kwota_najmu) : 0;
+              const kwotaKaucji = meta.wymagana_kaucja ? Number(meta.wymagana_kaucja) : 0;
+              const kwotaLaczna = Number((kwotaNajmu + kwotaKaucji).toFixed(2));
+
+              const badgeKlasa =
+                czekaNaPlatnosc || czekaNaZgode
+                  ? "bg-amber-50/95 text-amber-800"
+                  : status === "ODRZUCONA"
+                    ? "bg-rose-50/95 text-rose-700"
+                    : status === "ANULOWANA"
+                      ? "bg-neutral-100/95 text-neutral-600"
+                      : "bg-white/90 text-emerald-700";
+
+              const badgeEtykieta =
+                czekaNaPlatnosc
+                  ? "Oczekuje na płatność"
+                  : czekaNaZgode
+                    ? "Oczekuje na akceptację"
+                    : status === "POTWIERDZONA"
+                      ? "Opłacona · potwierdzona"
+                      : status === "ZREALIZOWANA"
+                        ? "Umowa zawarta"
+                        : status === "ODRZUCONA"
+                          ? "Odrzucona"
+                          : status === "ANULOWANA"
+                            ? "Anulowana"
+                            : status;
+
               return (
                 <div
                   key={rez.id_rezerwacji}
-                  className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs"
+                  className={`overflow-hidden rounded-2xl border bg-white shadow-xs flex flex-col ${
+                    czekaNaPlatnosc
+                      ? "border-amber-300/80 ring-1 ring-amber-200/50"
+                      : "border-neutral-200/80"
+                  }`}
                 >
                   <div className="aspect-[16/9] w-full bg-[#F3F4F6] relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -241,39 +306,66 @@ export default async function PanelKlientaPage() {
                       className="h-full w-full object-cover"
                     />
                     <span
-                      className={`absolute top-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-md ${
-                        meta.status_rezerwacji === "OCZEKUJE_ZGODY"
-                          ? "bg-amber-50/95 text-amber-800"
-                          : meta.status_rezerwacji === "ODRZUCONA"
-                            ? "bg-rose-50/95 text-rose-700"
-                            : "bg-white/90 text-emerald-700"
-                      }`}
+                      className={`absolute top-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-md ${badgeKlasa}`}
                     >
-                      {meta.status_rezerwacji === "OCZEKUJE_ZGODY"
-                        ? "Oczekuje na akceptację"
-                        : meta.status_rezerwacji === "ZREALIZOWANA"
-                          ? "Umowa zawarta"
-                          : meta.status_rezerwacji}
+                      {badgeEtykieta}
                     </span>
                   </div>
-                  <div className="p-4 space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-semibold text-neutral-900">
-                        {sam.marka} {sam.model}
-                      </span>
-                      <span className="font-mono text-[11px] text-neutral-400">
-                        {sam.nr_rejestracyjny}
-                      </span>
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-semibold text-neutral-900">
+                          {sam.marka} {sam.model}
+                        </span>
+                        <span className="font-mono text-[11px] text-neutral-400">
+                          {sam.nr_rejestracyjny}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+                        <Clock className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                        <span className="tabular-nums">
+                          {formatujCzasPolski(okres.od)} — {formatujCzasPolski(okres.do)}
+                        </span>
+                      </div>
+                      {um && (
+                        <div className="pt-1 text-[11px] text-neutral-400">
+                          Umowa <span className="font-mono text-neutral-600">{um.nr_umowy}</span>
+                          {um.faktyczne_wydanie
+                            ? ` · Wydano ${formatujCzasPolski(um.faktyczne_wydanie)}`
+                            : ""}
+                        </div>
+                      )}
+                      {status === "POTWIERDZONA" && meta.oplacona && !um && (
+                        <div className="pt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Opłacono online · gotowa do odbioru w punkcie
+                        </div>
+                      )}
+                      {czekaNaZgode && (
+                        <div className="pt-1 text-[11px] text-amber-800">
+                          Po akceptacji kierownika udostępnimy płatność online.
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-500">
-                      <Clock className="h-3.5 w-3.5 text-neutral-400" />
-                      <span className="tabular-nums">
-                        {formatujCzasPolski(okres.od)} — {formatujCzasPolski(okres.do)}
-                      </span>
-                    </div>
-                    {um && (
-                      <div className="pt-1 text-[11px] text-neutral-400">
-                        Umowa <span className="font-mono text-neutral-600">{um.nr_umowy}</span>
+
+                    {czekaNaPlatnosc && (
+                      <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
+                        <Link
+                          href={`/panel-klienta/platnosc-rezerwacji/${rez.id_rezerwacji}`}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-neutral-800 transition"
+                        >
+                          {kwotaLaczna > 0
+                            ? `Opłać (${kwotaLaczna.toFixed(0)} zł)`
+                            : "Opłać rezerwację"}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                        <AnulujRezerwacjeButton idRezerwacji={rez.id_rezerwacji} />
+                      </div>
+                    )}
+
+                    {czekaNaZgode && (
+                      <div className="pt-2 border-t border-neutral-100 flex justify-end">
+                        <AnulujRezerwacjeButton idRezerwacji={rez.id_rezerwacji} />
                       </div>
                     )}
                   </div>

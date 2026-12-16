@@ -66,7 +66,9 @@ export default async function PanelRezerwacjePage() {
       okres_tekst: `${formatujCzasPolski(okres.od)} — ${formatujCzasPolski(okres.do)}`,
       punkt_odbioru: pktMapa.get(meta.id_punktu_odbioru) || "Rzeszów",
       status_rezerwacji: meta.status_rezerwacji,
+      kwota_najmu: meta.kwota_najmu ? Number(meta.kwota_najmu) : null,
       wymagana_kaucja: meta.wymagana_kaucja ? Number(meta.wymagana_kaucja) : null,
+      oplacona: meta.oplacona,
       uzasadnienie_decyzji: meta.uzasadnienie_decyzji,
       nr_umowy: um?.nr_umowy ?? null,
     };
