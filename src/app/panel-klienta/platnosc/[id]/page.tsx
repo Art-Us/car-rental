@@ -56,9 +56,13 @@ export default async function PlatnoscSimulatorPage({
     redirect("/panel-klienta");
   }
 
-  // Pracownicy punktu i specjaliści widzą widok symulatora w trybie podglądu
-  const jestPracownikiem = sesja.rola !== "KLIENT";
-  void jestPracownikiem;
+  // Ochrona RODO WN-04: pracownik punktu nie ma dostępu do opłat administracyjnych z mandatów
+  if (
+    sesja.rola === "PRACOWNIK_PUNKTU" &&
+    row.op.rodzaj === "OPLATA_ADMINISTRACYJNA"
+  ) {
+    redirect("/panel/dashboard");
+  }
 
   const wplaty = await db.select().from(platnosc).where(eq(platnosc.id_oplaty, idOplaty));
   const sumaWplat = wplaty.reduce((a, p) => a + Number(p.kwota), 0);
