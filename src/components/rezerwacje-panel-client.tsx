@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KategoriaBadge } from "./badges";
 import type { RolaUzytkownika } from "@/domain/wspolne/rbac";
-import { Check, X, FileSignature, Plus, ShieldAlert } from "lucide-react";
+import { Check, X, FileSignature, Plus, ShieldAlert, CreditCard } from "lucide-react";
 
 interface RezItem {
   id_rezerwacji: number;
@@ -14,7 +15,9 @@ interface RezItem {
   okres_tekst: string;
   punkt_odbioru: string;
   status_rezerwacji: string;
+  kwota_najmu: number | null;
   wymagana_kaucja: number | null;
+  oplacona: boolean;
   uzasadnienie_decyzji: string | null;
   nr_umowy: string | null;
 }
@@ -46,6 +49,7 @@ export function RezerwacjePanelClient({
   const [godzinaDo, setGodzinaDo] = useState("10:00");
   const [blad, setBlad] = useState<string | null>(null);
   const [komunikat, setKomunikat] = useState<string | null>(null);
+  const [nowaRezDoOplaty, setNowaRezDoOplaty] = useState<number | null>(null);
   const [ladowanie, setLadowanie] = useState(false);
 
   const wybranyKlient = klienci.find((k) => k.id_klienta === idKlienta);
@@ -56,6 +60,7 @@ export function RezerwacjePanelClient({
     e.preventDefault();
     setBlad(null);
     setKomunikat(null);
+    setNowaRezDoOplaty(null);
     setLadowanie(true);
     try {
       const res = await fetch("/api/reservations", {
@@ -78,11 +83,16 @@ export function RezerwacjePanelClient({
         setBlad(data.error || "Błąd tworzenia rezerwacji.");
         return;
       }
-      setKomunikat(
-        data.status_rezerwacji === "OCZEKUJE_ZGODY"
-          ? `Rezerwacja #${data.rezerwacja.id_rezerwacji} skierowana do akceptacji kierownika (kat. C).`
-          : `Utworzono rezerwację #${data.rezerwacja.id_rezerwacji} (kaucja: ${data.wymagana_kaucja} zł).`,
-      );
+      if (data.status_rezerwacji === "OCZEKUJE_ZGODY") {
+        setKomunikat(
+          `Rezerwacja #${data.rezerwacja.id_rezerwacji} skierowana do akceptacji kierownika (kat. C).`,
+        );
+      } else {
+        setKomunikat(
+          `Utworzono rezerwację #${data.rezerwacja.id_rezerwacji}. Wymagana płatność: ${Number(data.kwota_laczna).toFixed(2)} zł (najem ${Number(data.kwota_najmu).toFixed(2)} zł + kaucja ${Number(data.wymagana_kaucja).toFixed(2)} zł).`,
+        );
+        setNowaRezDoOplaty(data.rezerwacja.id_rezerwacji);
+      }
       setPokazForm(false);
       router.refresh();
     } finally {
@@ -124,7 +134,25 @@ export function RezerwacjePanelClient({
       alert(d.error || "Błąd zawierania umowy.");
       return;
     }
+    setNowaRezDoOplaty(null);
     setKomunikat(`Zawarto umowę ${d.umowa.nr_umowy}.`);
+    router.refresh();
+  }
+
+  async function anulujRezerwacje(idRez: number) {
+    if (!window.confirm("Anulować tę nieopłaconą rezerwację i zwolnić termin pojazdu?")) {
+      return;
+    }
+    const res = await fetch(`/api/reservations/${idRez}/cancel`, {
+      method: "POST",
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      alert(d.error || "Błąd anulowania rezerwacji.");
+      return;
+    }
+    setNowaRezDoOplaty(null);
+    setKomunikat(`Rezerwacja #${idRez} została anulowana.`);
     router.refresh();
   }
 
@@ -156,8 +184,17 @@ export function RezerwacjePanelClient({
 
       {blad && <div className="rounded-xl bg-rose-50 px-4 py-2.5 text-xs text-rose-700">{blad}</div>}
       {komunikat && (
-        <div className="rounded-xl bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
-          {komunikat}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          <span>{komunikat}</span>
+          {nowaRezDoOplaty && (
+            <Link
+              href={`/panel-klienta/platnosc-rezerwacji/${nowaRezDoOplaty}`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-neutral-800 transition"
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              Przejdź do płatności
+            </Link>
+          )}
         </div>
       )}
 
@@ -305,7 +342,7 @@ export function RezerwacjePanelClient({
               <th className="px-5 py-3 font-medium">Klient</th>
               <th className="px-5 py-3 font-medium">Pojazd</th>
               <th className="px-5 py-3 font-medium">Okres</th>
-              <th className="px-5 py-3 font-medium">Kaucja</th>
+              <th className="px-5 py-3 font-medium">Kwota / kaucja</th>
               <th className="px-5 py-3 font-medium">Status</th>
               <th className="px-5 py-3 font-medium text-right">Akcja</th>
             </tr>
@@ -324,27 +361,83 @@ export function RezerwacjePanelClient({
                   <div className="text-[11px] text-neutral-400">{r.punkt_odbioru}</div>
                 </td>
                 <td className="px-5 py-3.5 tabular-nums text-neutral-600">{r.okres_tekst}</td>
-                <td className="px-5 py-3.5 tabular-nums font-medium text-neutral-900">
-                  {r.wymagana_kaucja ? `${r.wymagana_kaucja.toFixed(0)} zł` : "—"}
+                <td className="px-5 py-3.5 tabular-nums">
+                  {r.kwota_najmu !== null && r.wymagana_kaucja !== null ? (
+                    <div>
+                      <div className="font-medium text-neutral-900">
+                        {(r.kwota_najmu + r.wymagana_kaucja).toFixed(0)} zł
+                      </div>
+                      <div className="text-[11px] text-neutral-400">
+                        {r.kwota_najmu.toFixed(0)} + {r.wymagana_kaucja.toFixed(0)} kaucji
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="font-medium text-neutral-900">
+                      {r.wymagana_kaucja ? `${r.wymagana_kaucja.toFixed(0)} zł` : "—"}
+                    </span>
+                  )}
                 </td>
                 <td className="px-5 py-3.5">
-                  <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
-                    {r.status_rezerwacji}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      r.status_rezerwacji === "OCZEKUJE_ZGODY" ||
+                      r.status_rezerwacji === "OCZEKUJE_PLATNOSCI"
+                        ? "bg-amber-50 text-amber-800"
+                        : r.status_rezerwacji === "ODRZUCONA"
+                          ? "bg-rose-50 text-rose-700"
+                          : r.status_rezerwacji === "ANULOWANA"
+                            ? "bg-neutral-100 text-neutral-600"
+                            : "bg-emerald-50 text-emerald-700"
+                    }`}
+                  >
+                    {r.status_rezerwacji === "OCZEKUJE_ZGODY"
+                      ? "Czeka na zgodę"
+                      : r.status_rezerwacji === "OCZEKUJE_PLATNOSCI"
+                        ? "Czeka na płatność"
+                        : r.status_rezerwacji === "POTWIERDZONA"
+                          ? "Opłacona"
+                          : r.status_rezerwacji === "ZREALIZOWANA"
+                            ? "Umowa zawarta"
+                            : r.status_rezerwacji === "ODRZUCONA"
+                              ? "Odrzucona"
+                              : r.status_rezerwacji === "ANULOWANA"
+                                ? "Anulowana"
+                                : r.status_rezerwacji}
                   </span>
                   {r.nr_umowy && (
                     <div className="mt-0.5 font-mono text-[11px] text-neutral-400">{r.nr_umowy}</div>
                   )}
                 </td>
                 <td className="px-5 py-3.5 text-right">
-                  {mozeTworzyc && r.status_rezerwacji === "POTWIERDZONA" && !r.nr_umowy && (
-                    <button
-                      type="button"
-                      onClick={() => zawrzyjUmowe(r.id_rezerwacji)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-neutral-800 cursor-pointer"
-                    >
-                      <FileSignature className="h-3.5 w-3.5" /> Zawrzyj umowę
-                    </button>
+                  {mozeTworzyc && r.status_rezerwacji === "OCZEKUJE_PLATNOSCI" && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <Link
+                        href={`/panel-klienta/platnosc-rezerwacji/${r.id_rezerwacji}`}
+                        className="inline-flex items-center gap-1 rounded-xl bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-neutral-800 transition"
+                      >
+                        <CreditCard className="h-3.5 w-3.5" /> Opłać
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => anulujRezerwacje(r.id_rezerwacji)}
+                        className="rounded-xl border border-neutral-200 px-2.5 py-1.5 text-[11px] font-medium text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 cursor-pointer"
+                      >
+                        Anuluj
+                      </button>
+                    </div>
                   )}
+                  {mozeTworzyc &&
+                    r.status_rezerwacji === "POTWIERDZONA" &&
+                    r.oplacona &&
+                    !r.nr_umowy && (
+                      <button
+                        type="button"
+                        onClick={() => zawrzyjUmowe(r.id_rezerwacji)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-neutral-800 cursor-pointer"
+                      >
+                        <FileSignature className="h-3.5 w-3.5" /> Zawrzyj umowę
+                      </button>
+                    )}
                 </td>
               </tr>
             ))}

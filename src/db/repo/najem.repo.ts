@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { db } from "@/db";
 import {
   samochod,
@@ -30,6 +31,18 @@ import { wymusPrzejscieStatusu } from "@/domain/proces4-zawiadomienia";
 /**
  * Proces 1 (Najem i płatności) oraz Proces 2 (Klienci i flota) — repozytorium bazy danych.
  */
+
+/**
+ * Błąd domenowy z kodem HTTP do jednoznacznej obsługi 403/404/400 w API.
+ */
+export class BladRezerwacji extends Error {
+  readonly statusCode: number;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = "BladRezerwacji";
+    this.statusCode = statusCode;
+  }
+}
 
 export async function pobierzAktywnyCennik(dataDzienISO: string) {
   const rows = await db
@@ -94,6 +107,7 @@ export async function utworzRezerwacje(
         eq(rezerwacja.id_samochodu, wejscie.id_samochodu),
         inArray(rezerwacja_meta.status_rezerwacji, [
           "OCZEKUJE_ZGODY",
+          "OCZEKUJE_PLATNOSCI",
           "POTWIERDZONA",
           "ZREALIZOWANA",
         ]),
@@ -129,14 +143,22 @@ export async function utworzRezerwacje(
   const konfig = await pobierzKonfiguracjeRegul();
   const aktCennik = await pobierzAktywnyCennik(formatujDateISO(wejscie.od));
 
+  const doby = Math.max(
+    1,
+    Math.ceil((wejscie.doDaty.getTime() - wejscie.od.getTime()) / (1000 * 60 * 60 * 24)),
+  );
+  const kwotaNajmu = Number((doby * Number(aktCennik.stawka_doby)).toFixed(2));
   const kaucjaBazowa = Number(aktCennik.kaucja_podstawowa);
   const wymaganaKaucja =
     katInfo.kategoria === "B"
       ? Number((kaucjaBazowa * konfig.mnoznik_kaucji_b).toFixed(2))
       : kaucjaBazowa;
+  const kwotaLaczna = Number((kwotaNajmu + wymaganaKaucja).toFixed(2));
 
-  // WF-08: Klient kategorii C wymaga ręcznej zgody kierownika (RODO art. 22)
-  const statusRezerwacji = katInfo.kategoria === "C" ? "OCZEKUJE_ZGODY" : "POTWIERDZONA";
+  // WF-08 + obowiązkowa płatność przy rezerwacji:
+  // Kat. C najpierw wymaga zgody kierownika (OCZEKUJE_ZGODY), a po zgodzie przechodzi w OCZEKUJE_PLATNOSCI.
+  // Kat. A i B od razu wymagają opłacenia rezerwacji (OCZEKUJE_PLATNOSCI -> POTWIERDZONA).
+  const statusRezerwacji = katInfo.kategoria === "C" ? "OCZEKUJE_ZGODY" : "OCZEKUJE_PLATNOSCI";
 
   const utworzona = await db.transaction(async (tx) => {
     const [rez] = await tx
@@ -155,7 +177,9 @@ export async function utworzRezerwacje(
       id_punktu_odbioru: wejscie.id_punktu_odbioru,
       id_punktu_zwrotu: wejscie.id_punktu_zwrotu,
       status_rezerwacji: statusRezerwacji,
+      kwota_najmu: kwotaNajmu.toFixed(2),
       wymagana_kaucja: wymaganaKaucja.toFixed(2),
+      oplacona: false,
     });
 
     return rez;
@@ -169,6 +193,7 @@ export async function utworzRezerwacje(
     po: {
       kategoria_klienta: katInfo.kategoria,
       status_rezerwacji: statusRezerwacji,
+      kwota_najmu: kwotaNajmu,
       wymagana_kaucja: wymaganaKaucja,
     },
   });
@@ -177,7 +202,10 @@ export async function utworzRezerwacje(
     rezerwacja: utworzona,
     kategoria: katInfo.kategoria,
     status_rezerwacji: statusRezerwacji,
+    kwota_najmu: kwotaNajmu,
     wymagana_kaucja: wymaganaKaucja,
+    kwota_laczna: kwotaLaczna,
+    wymaga_platnosci_teraz: statusRezerwacji === "OCZEKUJE_PLATNOSCI",
   };
 }
 
@@ -195,17 +223,39 @@ export async function decyzjaKierownikaORezerwacji(
   }
 
   const [istniejaca] = await db
-    .select()
-    .from(rezerwacja_meta)
-    .where(eq(rezerwacja_meta.id_rezerwacji, idRezerwacji))
+    .select({
+      r: rezerwacja,
+      meta: rezerwacja_meta,
+    })
+    .from(rezerwacja)
+    .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
+    .where(eq(rezerwacja.id_rezerwacji, idRezerwacji))
     .limit(1);
 
-  if (!istniejaca) throw new Error("Nie znaleziono rezerwacji.");
-  if (istniejaca.status_rezerwacji !== "OCZEKUJE_ZGODY") {
-    throw new Error(`Rezerwacja ma już status ${istniejaca.status_rezerwacji}.`);
+  if (!istniejaca) {
+    throw new BladRezerwacji("Nie znaleziono rezerwacji.", 404);
+  }
+  if (istniejaca.meta.status_rezerwacji !== "OCZEKUJE_ZGODY") {
+    throw new BladRezerwacji(
+      `Decyzja kierownika dotyczy wyłącznie rezerwacji oczekujących na zgodę (obecny status: ${istniejaca.meta.status_rezerwacji}).`,
+      400,
+    );
   }
 
-  const nowyStatus = decyzja === "ZATWIERDZ" ? "POTWIERDZONA" : "ODRZUCONA";
+  // Po zgodzie kierownika rezerwacja kat. C przechodzi w stan OCZEKUJE_PLATNOSCI (klient musi ją opłacić)
+  const nowyStatus = decyzja === "ZATWIERDZ" ? "OCZEKUJE_PLATNOSCI" : "ODRZUCONA";
+
+  // Uzupełnij kwotę najmu, jeśli rezerwacja powstała przed włączeniem płatności przy rezerwacji
+  let kwotaNajmuStr = istniejaca.meta.kwota_najmu;
+  if (decyzja === "ZATWIERDZ" && !kwotaNajmuStr) {
+    const okres = parsujTstzrange(istniejaca.r.planowany_okres);
+    const aktCennik = await pobierzAktywnyCennik(formatujDateISO(okres.od));
+    const doby = Math.max(
+      1,
+      Math.ceil((okres.do.getTime() - okres.od.getTime()) / (1000 * 60 * 60 * 24)),
+    );
+    kwotaNajmuStr = (doby * Number(aktCennik.stawka_doby)).toFixed(2);
+  }
 
   await db.transaction(async (tx) => {
     if (decyzja === "ZATWIERDZ") {
@@ -219,6 +269,7 @@ export async function decyzjaKierownikaORezerwacji(
       .update(rezerwacja_meta)
       .set({
         status_rezerwacji: nowyStatus,
+        ...(kwotaNajmuStr ? { kwota_najmu: kwotaNajmuStr } : {}),
         uzasadnienie_decyzji: uzasadnienie.trim() || "Decyzja kierownika",
         data_decyzji: new Date(),
       })
@@ -232,6 +283,195 @@ export async function decyzjaKierownikaORezerwacji(
     rekord_id: idRezerwacji,
     po: { status_rezerwacji: nowyStatus, uzasadnienie },
   });
+}
+
+/**
+ * Obowiązkowa płatność za rezerwację (najem + kaucja zwrotna).
+ * Po opłaceniu rezerwacja przechodzi z OCZEKUJE_PLATNOSCI -> POTWIERDZONA.
+ */
+export async function oplacRezerwacje(
+  idRezerwacji: number,
+  metoda: "BLIK" | "KARTA" | "PRZELEW" | "GOTOWKA_PUNKT",
+  sesja: AktywnaSesja,
+) {
+  const [rez] = await db
+    .select({
+      r: rezerwacja,
+      meta: rezerwacja_meta,
+    })
+    .from(rezerwacja)
+    .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
+    .where(eq(rezerwacja.id_rezerwacji, idRezerwacji))
+    .limit(1);
+
+  if (!rez) {
+    throw new BladRezerwacji("Nie znaleziono rezerwacji.", 404);
+  }
+
+  // Ochrona IDOR: klient może opłacić wyłącznie własną rezerwację
+  if (sesja.rola === "KLIENT" && rez.r.id_klienta !== sesja.id_klienta) {
+    throw new BladRezerwacji("Brak uprawnień do opłacenia tej rezerwacji.", 403);
+  }
+  if (
+    sesja.rola !== "KLIENT" &&
+    sesja.rola !== "PRACOWNIK_PUNKTU" &&
+    sesja.rola !== "KIEROWNIK"
+  ) {
+    throw new BladRezerwacji("Brak uprawnień do opłacenia rezerwacji.", 403);
+  }
+
+  if (
+    rez.meta.oplacona ||
+    rez.meta.status_rezerwacji === "POTWIERDZONA" ||
+    rez.meta.status_rezerwacji === "ZREALIZOWANA"
+  ) {
+    throw new BladRezerwacji("Ta rezerwacja została już opłacona.", 400);
+  }
+  if (rez.meta.status_rezerwacji === "OCZEKUJE_ZGODY") {
+    throw new BladRezerwacji(
+      "Rezerwacja oczekuje na akceptację kierownika. Płatność zostanie udostępniona po zatwierdzeniu.",
+      400,
+    );
+  }
+  if (rez.meta.status_rezerwacji !== "OCZEKUJE_PLATNOSCI") {
+    throw new BladRezerwacji(
+      `Nie można opłacić rezerwacji w statusie ${rez.meta.status_rezerwacji}.`,
+      400,
+    );
+  }
+
+  const okres = parsujTstzrange(rez.r.planowany_okres);
+  let kwotaNajmu = rez.meta.kwota_najmu ? Number(rez.meta.kwota_najmu) : 0;
+  let wymaganaKaucja = rez.meta.wymagana_kaucja ? Number(rez.meta.wymagana_kaucja) : 0;
+
+  if (kwotaNajmu <= 0 || wymaganaKaucja <= 0) {
+    const aktCennik = await pobierzAktywnyCennik(formatujDateISO(okres.od));
+    const doby = Math.max(
+      1,
+      Math.ceil((okres.do.getTime() - okres.od.getTime()) / (1000 * 60 * 60 * 24)),
+    );
+    if (kwotaNajmu <= 0) kwotaNajmu = Number((doby * Number(aktCennik.stawka_doby)).toFixed(2));
+    if (wymaganaKaucja <= 0) wymaganaKaucja = Number(aktCennik.kaucja_podstawowa);
+  }
+
+  const kwotaLaczna = Number((kwotaNajmu + wymaganaKaucja).toFixed(2));
+  const idTransakcji = `PAY-REZ-${metoda}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+  const teraz = new Date();
+
+  const zaktualizowane = await db
+    .update(rezerwacja_meta)
+    .set({
+      status_rezerwacji: "POTWIERDZONA",
+      kwota_najmu: kwotaNajmu.toFixed(2),
+      wymagana_kaucja: wymaganaKaucja.toFixed(2),
+      oplacona: true,
+      id_transakcji_platnosci: idTransakcji,
+      data_platnosci: teraz,
+    })
+    .where(
+      and(
+        eq(rezerwacja_meta.id_rezerwacji, idRezerwacji),
+        eq(rezerwacja_meta.status_rezerwacji, "OCZEKUJE_PLATNOSCI"),
+        eq(rezerwacja_meta.oplacona, false),
+      ),
+    )
+    .returning();
+
+  if (zaktualizowane.length === 0) {
+    throw new BladRezerwacji("Rezerwacja została już opłacona lub zmieniła status.", 409);
+  }
+
+  await zapiszDziennikZdarzen({
+    sesja,
+    akcja: "OPLACENIE_REZERWACJI",
+    tabela: "rezerwacja_meta",
+    rekord_id: idRezerwacji,
+    po: {
+      status_rezerwacji: "POTWIERDZONA",
+      metoda,
+      id_transakcji_platnosci: idTransakcji,
+      kwota_najmu: kwotaNajmu,
+      wymagana_kaucja: wymaganaKaucja,
+      kwota_laczna: kwotaLaczna,
+    },
+  });
+
+  return {
+    ok: true,
+    id_rezerwacji: idRezerwacji,
+    status_rezerwacji: "POTWIERDZONA" as const,
+    id_transakcji: idTransakcji,
+    kwota_najmu: kwotaNajmu,
+    wymagana_kaucja: wymaganaKaucja,
+    kwota_laczna: kwotaLaczna,
+    data_platnosci: teraz.toISOString(),
+  };
+}
+
+/**
+ * Anulowanie nieopłaconej rezerwacji (zwalnia termin samochodu dla innych klientów).
+ */
+export async function anulujRezerwacje(idRezerwacji: number, sesja: AktywnaSesja) {
+  const [rez] = await db
+    .select({
+      r: rezerwacja,
+      meta: rezerwacja_meta,
+    })
+    .from(rezerwacja)
+    .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
+    .where(eq(rezerwacja.id_rezerwacji, idRezerwacji))
+    .limit(1);
+
+  if (!rez) {
+    throw new BladRezerwacji("Nie znaleziono rezerwacji.", 404);
+  }
+
+  if (sesja.rola === "KLIENT" && rez.r.id_klienta !== sesja.id_klienta) {
+    throw new BladRezerwacji("Brak uprawnień do anulowania tej rezerwacji.", 403);
+  }
+  if (
+    sesja.rola !== "KLIENT" &&
+    sesja.rola !== "PRACOWNIK_PUNKTU" &&
+    sesja.rola !== "KIEROWNIK"
+  ) {
+    throw new BladRezerwacji("Brak uprawnień do anulowania rezerwacji.", 403);
+  }
+
+  if (
+    rez.meta.status_rezerwacji !== "OCZEKUJE_PLATNOSCI" &&
+    rez.meta.status_rezerwacji !== "OCZEKUJE_ZGODY"
+  ) {
+    throw new BladRezerwacji(
+      "Anulować można wyłącznie rezerwacje nieopłacone lub oczekujące na zgodę.",
+      400,
+    );
+  }
+
+  const zaktualizowane = await db
+    .update(rezerwacja_meta)
+    .set({ status_rezerwacji: "ANULOWANA" })
+    .where(
+      and(
+        eq(rezerwacja_meta.id_rezerwacji, idRezerwacji),
+        inArray(rezerwacja_meta.status_rezerwacji, ["OCZEKUJE_PLATNOSCI", "OCZEKUJE_ZGODY"]),
+      ),
+    )
+    .returning();
+
+  if (zaktualizowane.length === 0) {
+    throw new BladRezerwacji("Nie udało się anulować rezerwacji — jej status uległ zmianie.", 409);
+  }
+
+  await zapiszDziennikZdarzen({
+    sesja,
+    akcja: "ANULOWANIE_REZERWACJI",
+    tabela: "rezerwacja_meta",
+    rekord_id: idRezerwacji,
+    przed: { status_rezerwacji: rez.meta.status_rezerwacji },
+    po: { status_rezerwacji: "ANULOWANA" },
+  });
+
+  return { ok: true, id_rezerwacji: idRezerwacji, status_rezerwacji: "ANULOWANA" as const };
 }
 
 /**
@@ -258,6 +498,11 @@ export async function zawrzyjUmoweZRezerwacji(
   if (!rez) throw new Error("Nie znaleziono rezerwacji.");
   if (rez.meta.status_rezerwacji === "OCZEKUJE_ZGODY") {
     throw new Error("Rezerwacja klienta kategorii C wymaga najpierw ręcznej zgody kierownika (WF-08).");
+  }
+  if (rez.meta.status_rezerwacji === "OCZEKUJE_PLATNOSCI" || !rez.meta.oplacona) {
+    throw new Error(
+      "Rezerwacja nie została jeszcze opłacona. Przed zawarciem umowy należy uregulować opłatę rezerwacyjną.",
+    );
   }
   if (rez.meta.status_rezerwacji !== "POTWIERDZONA") {
     throw new Error(
@@ -319,20 +564,48 @@ export async function zawrzyjUmoweZRezerwacji(
         .onConflictDoNothing();
     }
 
-    await tx.insert(oplata).values([
-      {
-        id_umowy: nowaUm.id_umowy,
-        id_zawiadomienia: null,
-        rodzaj: "NAJEM",
-        kwota: kwotaNajmu.toFixed(2),
-      },
-      {
-        id_umowy: nowaUm.id_umowy,
-        id_zawiadomienia: null,
-        rodzaj: "KAUCJA",
-        kwota: kwotaKaucji.toFixed(2),
-      },
-    ]);
+    const [opNajem, opKaucja] = await tx
+      .insert(oplata)
+      .values([
+        {
+          id_umowy: nowaUm.id_umowy,
+          id_zawiadomienia: null,
+          rodzaj: "NAJEM",
+          kwota: kwotaNajmu.toFixed(2),
+        },
+        {
+          id_umowy: nowaUm.id_umowy,
+          id_zawiadomienia: null,
+          rodzaj: "KAUCJA",
+          kwota: kwotaKaucji.toFixed(2),
+        },
+      ])
+      .returning();
+
+    // Zaksięgowanie pobranej wcześniej opłaty rezerwacyjnej w 3NF tabeli `platnosc`
+    if (rez.meta.oplacona) {
+      const bazaTx =
+        rez.meta.id_transakcji_platnosci || `PAY-REZ-${rez.r.id_rezerwacji}-${Date.now()}`;
+      const dataWplaty = rez.meta.data_platnosci ?? new Date();
+      const zaplaconyNajem = rez.meta.kwota_najmu ? Number(rez.meta.kwota_najmu) : kwotaNajmu;
+      const zaplaconaKaucja = rez.meta.wymagana_kaucja
+        ? Number(rez.meta.wymagana_kaucja)
+        : kwotaKaucji;
+      await tx.insert(platnosc).values([
+        {
+          id_oplaty: opNajem.id_oplaty,
+          id_transakcji_operatora: `${bazaTx}-NAJEM`,
+          kwota: zaplaconyNajem.toFixed(2),
+          data_wplaty: dataWplaty,
+        },
+        {
+          id_oplaty: opKaucja.id_oplaty,
+          id_transakcji_operatora: `${bazaTx}-KAUCJA`,
+          kwota: zaplaconaKaucja.toFixed(2),
+          data_wplaty: dataWplaty,
+        },
+      ]);
+    }
 
     return nowaUm;
   });
