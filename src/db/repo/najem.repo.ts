@@ -67,17 +67,63 @@ export async function utworzRezerwacje(
     throw new Error("Data zwrotu musi być późniejsza niż data odbioru.");
   }
 
+  // Walidacja dostępności pojazdu i braku kolizji terminów (rezerwacje + użycia wewnętrzne)
   const [auto] = await db
     .select()
     .from(samochod)
     .where(eq(samochod.id_samochodu, wejscie.id_samochodu))
     .limit(1);
 
-  if (!auto || auto.stan === "WYCOFANY") {
-    throw new Error("Wybrany samochód nie jest dostępny w ofercie.");
+  if (!auto) {
+    throw new Error("Wybrany samochód nie istnieje.");
+  }
+  if (auto.stan === "WYCOFANY" || auto.stan === "SERWIS") {
+    throw new Error(
+      `Samochód ${auto.nr_rejestracyjny} jest obecnie niedostępny (stan: ${auto.stan}).`,
+    );
   }
 
   const nowyZakres = formatujTstzrange(wejscie.od, wejscie.doDaty);
+
+  const kolizjeRez = await db
+    .select({ id_rezerwacji: rezerwacja.id_rezerwacji })
+    .from(rezerwacja)
+    .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
+    .where(
+      and(
+        eq(rezerwacja.id_samochodu, wejscie.id_samochodu),
+        inArray(rezerwacja_meta.status_rezerwacji, [
+          "OCZEKUJE_ZGODY",
+          "POTWIERDZONA",
+          "ZREALIZOWANA",
+        ]),
+        sql`${rezerwacja.planowany_okres} && ${nowyZakres}::tstzrange`,
+      ),
+    )
+    .limit(1);
+
+  if (kolizjeRez[0]) {
+    throw new Error(
+      `Samochód ${auto.nr_rejestracyjny} jest już zarezerwowany w wybranym przedziale czasu (kolizja z rezerwacją #${kolizjeRez[0].id_rezerwacji}).`,
+    );
+  }
+
+  const kolizjeUzycie = await db
+    .select({ id_uzycia: wewnetrzne_uzycie.id_uzycia })
+    .from(wewnetrzne_uzycie)
+    .where(
+      and(
+        eq(wewnetrzne_uzycie.id_samochodu, wejscie.id_samochodu),
+        sql`${wewnetrzne_uzycie.okres} && ${nowyZakres}::tstzrange`,
+      ),
+    )
+    .limit(1);
+
+  if (kolizjeUzycie[0]) {
+    throw new Error(
+      `Samochód ${auto.nr_rejestracyjny} ma zaplanowane użycie służbowe w wybranym terminie.`,
+    );
+  }
 
   const katInfo = await pobierzBiezacaKategorieKlienta(wejscie.id_klienta);
   const konfig = await pobierzKonfiguracjeRegul();
