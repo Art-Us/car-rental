@@ -58,9 +58,14 @@ export async function POST(request: Request) {
     if (auth.sesja.rola === "KLIENT" && r.rez.id_klienta !== auth.sesja.id_klienta) {
       return NextResponse.json({ error: "Brak dostępu do tej opłaty." }, { status: 403 });
     }
-    // Wstępna obsługa płatności dla wszystkich ról operacyjnych
-    if (!r.op.kwota) {
-      return NextResponse.json({ error: "Brak kwoty do zapłaty." }, { status: 400 });
+    if (
+      auth.sesja.rola === "PRACOWNIK_PUNKTU" &&
+      r.op.rodzaj === "OPLATA_ADMINISTRACYJNA"
+    ) {
+      return NextResponse.json(
+        { error: "Brak uprawnień pracownika punktu do opłat administracyjnych (RODO WN-04)." },
+        { status: 403 },
+      );
     }
     if (r.rek?.decyzja === "UZNANA") {
       return NextResponse.json(
