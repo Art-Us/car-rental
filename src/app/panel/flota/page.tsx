@@ -10,6 +10,7 @@ import {
 import { pobierzFloteZPunktami } from "@/db/repo/najem.repo";
 import { pobierzSesje } from "@/lib/auth/session";
 import { parsujTstzrange, formatujCzasPolski } from "@/domain/wspolne/czas";
+import { pobierzZdjecieSamochodu } from "@/lib/car-images";
 import { FlotaPanelClient } from "@/components/flota-panel-client";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,7 @@ export default async function PanelFlotaPage() {
         punkt: pkt?.nazwa ?? "—",
         leasingodawca: leas?.nazwa ?? "Własność",
         detale: meta ? `${meta.rok_produkcji} · ${meta.paliwo} · ${meta.skrzynia.split(" ")[0]}` : "—",
+        zdjecie: pobierzZdjecieSamochodu(sam.marka, sam.model),
       }))}
       punkty={punkty}
       leasingodawcy={leasingi}

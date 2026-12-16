@@ -59,10 +59,10 @@ export default async function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-            Panel operacyjny — {sesja.imie_nazwisko}
+            Dzień dobry, {sesja.imie_nazwisko.split(" ")[0]}
           </h1>
           <p className="mt-0.5 text-sm text-neutral-500">
-            Podsumowanie zasobów systemu (DFS001–DFS006) oraz alertów terminowych (WF-19).
+            Przegląd bieżącej pracy wypożyczalni w Rzeszowie.
           </p>
         </div>
 
