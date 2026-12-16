@@ -29,7 +29,7 @@ export function KategoriaBadge({
   const cfg = styles[kategoria] || styles.A;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-semibold border ${cfg.pill}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${cfg.pill}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
       <span className="font-semibold">Kat. {kategoria}</span>
@@ -53,7 +53,7 @@ export function StatusSprawyBadge({ status }: { status: string }) {
   const cfg = styles[status] || styles.ZAREJESTROWANA;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium ${cfg.pill}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.pill}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
       {label}

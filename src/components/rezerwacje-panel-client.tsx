@@ -138,7 +138,7 @@ export function RezerwacjePanelClient({
             Rezerwacje
           </h1>
           <p className="mt-0.5 text-sm text-neutral-500">
-            Zarządzanie rezerwacjami (WF-04), decyzje kierownika kat. C (WF-08) oraz zawieranie umów (WF-05).
+            Rezerwacje online i z punktu oraz decyzje dla klientów kategorii C.
           </p>
         </div>
 

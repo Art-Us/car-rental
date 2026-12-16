@@ -10,6 +10,7 @@ interface AutoOpcja {
   nr_rejestracyjny: string;
   punkt: string;
   szczegoly: string;
+  zdjecie: string;
 }
 
 export function RezerwacjaOnlineForm({
@@ -252,6 +253,14 @@ export function RezerwacjaOnlineForm({
       {/* Prawa kolumna: podsumowanie wizualne wybranego auta */}
       {wybraneAuto && (
         <div className="lg:col-span-5 rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs">
+          <div className="aspect-[16/10] w-full bg-[#F3F4F6]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={wybraneAuto.zdjecie}
+              alt={wybraneAuto.nazwa}
+              className="h-full w-full object-cover"
+            />
+          </div>
           <div className="p-6 space-y-4">
             <div>
               <h2 className="text-base font-semibold text-neutral-900">{wybraneAuto.nazwa}</h2>

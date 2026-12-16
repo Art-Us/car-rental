@@ -5,6 +5,7 @@ import { pobierzFloteZPunktami, pobierzAktywnyCennik } from "@/db/repo/najem.rep
 import { pobierzBiezacaKategorieKlienta } from "@/db/repo/zawiadomienia.repo";
 import { pobierzSesje } from "@/lib/auth/session";
 import { formatujDateISO } from "@/domain/wspolne/czas";
+import { pobierzZdjecieSamochodu } from "@/lib/car-images";
 import { RezerwacjaOnlineForm } from "@/components/rezerwacja-online-form";
 import { ArrowLeft } from "lucide-react";
 
@@ -82,6 +83,7 @@ export default async function RezerwacjaPublicPage({
                 nr_rejestracyjny: f.sam.nr_rejestracyjny,
                 punkt: f.pkt?.nazwa ?? "Centrum Rzeszowa",
                 szczegoly: `${f.meta?.rok_produkcji ?? 2025} · ${f.meta?.skrzynia ?? "Automat"} · ${f.meta?.paliwo ?? "Benzyna"}`,
+                zdjecie: pobierzZdjecieSamochodu(f.sam.marka, f.sam.model),
               }))}
             punkty={punkty}
             domyslneAutoId={params.samochod ? Number(params.samochod) : undefined}

@@ -23,6 +23,7 @@ export function FlotaPanelClient({
     punkt: string;
     leasingodawca: string;
     detale: string;
+    zdjecie: string;
   }>;
   punkty: Array<{ id_punktu: number; nazwa: string }>;
   leasingodawcy: Array<{ id_leasingodawcy: number; nazwa: string }>;
@@ -340,31 +341,42 @@ export function FlotaPanelClient({
       </div>
 
       {zakladka === "POJAZDY" ? (
-        <div className="rounded-xl border border-neutral-200 bg-white overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-neutral-500">
-              <tr>
-                <th className="px-4 py-2.5">Nr rej.</th>
-                <th className="px-4 py-2.5">Pojazd</th>
-                <th className="px-4 py-2.5">VIN</th>
-                <th className="px-4 py-2.5">Punkt</th>
-                <th className="px-4 py-2.5">Leasingodawca</th>
-                <th className="px-4 py-2.5">Stan</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {flota.map((a) => (
-                <tr key={a.id_samochodu}>
-                  <td className="px-4 py-2.5 font-mono font-semibold">{a.nr_rejestracyjny}</td>
-                  <td className="px-4 py-2.5">{a.marka_model} <span className="text-neutral-400">({a.detale})</span></td>
-                  <td className="px-4 py-2.5 font-mono text-[11px] text-neutral-500">{a.vin}</td>
-                  <td className="px-4 py-2.5">{a.punkt}</td>
-                  <td className="px-4 py-2.5 text-neutral-500">{a.leasingodawca}</td>
-                  <td className="px-4 py-2.5 font-medium">{a.stan}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {flota.map((a) => (
+            <div
+              key={a.id_samochodu}
+              className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white"
+            >
+              <div className="aspect-[16/10] w-full bg-[#F3F4F6] relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={a.zdjecie}
+                  alt={a.marka_model}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute top-3 left-3 rounded-full bg-white/90 backdrop-blur-md px-2.5 py-0.5 font-mono text-[11px] font-semibold text-neutral-900">
+                  {a.nr_rejestracyjny}
+                </span>
+                <span
+                  className={`absolute top-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-md ${
+                    a.stan === "DOSTEPNY"
+                      ? "bg-white/90 text-emerald-700"
+                      : "bg-white/90 text-neutral-600"
+                  }`}
+                >
+                  {a.stan}
+                </span>
+              </div>
+              <div className="p-4 space-y-1 text-xs">
+                <div className="text-sm font-semibold text-neutral-900">{a.marka_model}</div>
+                <div className="text-neutral-500">{a.detale}</div>
+                <div className="pt-2 border-t border-neutral-100 flex justify-between text-[11px] text-neutral-400">
+                  <span>{a.punkt.replace("Lotnisko Rzeszów-", "Lotnisko ")}</span>
+                  <span className="truncate max-w-[140px]">{a.leasingodawca}</span>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="rounded-2xl border border-neutral-200/80 bg-white overflow-x-auto">
