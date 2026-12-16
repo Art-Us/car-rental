@@ -549,12 +549,12 @@ async function seed() {
       .returning();
 
   await db.insert(rezerwacja_meta).values([
-    { id_rezerwacji: rezJanDemoA.id_rezerwacji, id_punktu_odbioru: punktCentrum.id_punktu, id_punktu_zwrotu: punktCentrum.id_punktu, status_rezerwacji: "ZREALIZOWANA", wymagana_kaucja: "1200.00" },
-    { id_rezerwacji: rezAnnaLuka1.id_rezerwacji, id_punktu_odbioru: punktCentrum.id_punktu, id_punktu_zwrotu: punktCentrum.id_punktu, status_rezerwacji: "ZREALIZOWANA", wymagana_kaucja: "1800.00" },
-    { id_rezerwacji: rezJohnLuka2.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", wymagana_kaucja: "1200.00" },
-    { id_rezerwacji: rezFirmaCorolla.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", wymagana_kaucja: "1200.00" },
-    { id_rezerwacji: rezMarekC.id_rezerwacji, id_punktu_odbioru: punktCentrum.id_punktu, id_punktu_zwrotu: punktCentrum.id_punktu, status_rezerwacji: "OCZEKUJE_ZGODY", wymagana_kaucja: "1200.00" },
-    { id_rezerwacji: rezGolfAktywna.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", wymagana_kaucja: "1800.00" },
+    { id_rezerwacji: rezJanDemoA.id_rezerwacji, id_punktu_odbioru: punktCentrum.id_punktu, id_punktu_zwrotu: punktCentrum.id_punktu, status_rezerwacji: "ZREALIZOWANA", kwota_najmu: "567.00", wymagana_kaucja: "1200.00", oplacona: true, id_transakcji_platnosci: "PAY-REZ-SEED-001", data_platnosci: parsujCzasPolski("2026-11-15", "11:25") },
+    { id_rezerwacji: rezAnnaLuka1.id_rezerwacji, id_punktu_odbioru: punktCentrum.id_punktu, id_punktu_zwrotu: punktCentrum.id_punktu, status_rezerwacji: "ZREALIZOWANA", kwota_najmu: "338.00", wymagana_kaucja: "1800.00", oplacona: true, id_transakcji_platnosci: "PAY-REZ-SEED-002", data_platnosci: parsujCzasPolski("2026-11-21", "16:15") },
+    { id_rezerwacji: rezJohnLuka2.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", kwota_najmu: "378.00", wymagana_kaucja: "1200.00", oplacona: true, id_transakcji_platnosci: "PAY-REZ-SEED-003", data_platnosci: parsujCzasPolski("2026-11-22", "19:45") },
+    { id_rezerwacji: rezFirmaCorolla.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", kwota_najmu: "756.00", wymagana_kaucja: "1200.00", oplacona: true, id_transakcji_platnosci: "PAY-REZ-SEED-004", data_platnosci: parsujCzasPolski("2026-11-26", "09:20") },
+    { id_rezerwacji: rezMarekC.id_rezerwacji, id_punktu_odbioru: punktCentrum.id_punktu, id_punktu_zwrotu: punktCentrum.id_punktu, status_rezerwacji: "OCZEKUJE_ZGODY", kwota_najmu: "567.00", wymagana_kaucja: "1200.00", oplacona: false },
+    { id_rezerwacji: rezGolfAktywna.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", kwota_najmu: "945.00", wymagana_kaucja: "1800.00", oplacona: true, id_transakcji_platnosci: "PAY-REZ-SEED-006", data_platnosci: parsujCzasPolski("2026-12-10", "13:05") },
   ]);
 
   const [umJanDemoA, umAnnaLuka1, umJohnLuka2, umFirmaCorolla, umGolfAktywna] = await db

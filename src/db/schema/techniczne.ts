@@ -43,7 +43,7 @@ export const samochod_punkt = pgTable("samochod_punkt", {
   klasa_pojazdu: varchar("klasa_pojazdu", { length: 40 }).notNull().default("Kompakt"),
 });
 
-/** Metadane rezerwacji (punkty odbioru/zwrotu oraz status zgody kierownika) */
+/** Metadane rezerwacji (punkty odbioru/zwrotu, status zgody kierownika i opłaty przy rezerwacji) */
 export const rezerwacja_meta = pgTable("rezerwacja_meta", {
   id_rezerwacji: integer("id_rezerwacji")
     .primaryKey()
@@ -56,10 +56,14 @@ export const rezerwacja_meta = pgTable("rezerwacja_meta", {
     .references(() => punkt_obslugi.id_punktu, { onDelete: "restrict" }),
   status_rezerwacji: varchar("status_rezerwacji", { length: 30 })
     .notNull()
-    .default("POTWIERDZONA"), // 'OCZEKUJE_ZGODY' | 'POTWIERDZONA' | 'ODRZUCONA' | 'ZREALIZOWANA' | 'ANULOWANA'
+    .default("OCZEKUJE_PLATNOSCI"), // 'OCZEKUJE_ZGODY' | 'OCZEKUJE_PLATNOSCI' | 'POTWIERDZONA' | 'ODRZUCONA' | 'ZREALIZOWANA' | 'ANULOWANA'
   uzasadnienie_decyzji: text("uzasadnienie_decyzji"),
   data_decyzji: timestamp("data_decyzji", { withTimezone: true }),
+  kwota_najmu: numeric("kwota_najmu", { precision: 10, scale: 2 }),
   wymagana_kaucja: numeric("wymagana_kaucja", { precision: 10, scale: 2 }),
+  oplacona: boolean("oplacona").notNull().default(false),
+  id_transakcji_platnosci: varchar("id_transakcji_platnosci", { length: 120 }),
+  data_platnosci: timestamp("data_platnosci", { withTimezone: true }),
 });
 
 /** Ślad decyzyjny PSPEC / STD dla karty sprawy (dowód zgodności DFD -> PSPEC -> kod na żywo) */
