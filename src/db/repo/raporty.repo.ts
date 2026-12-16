@@ -271,7 +271,7 @@ export async function wykonajAnonimizacjeRODO(sesja: AktywnaSesja) {
   const granica = new Date();
   granica.setFullYear(granica.getFullYear() - konfig.okres_retencji_lat);
 
-  // Wyszukaj osoby, których rezerwacje wygasły wg okresu retencji
+  // Wyszukaj osoby bez niedawnych rezerwacji i bez otwartych (niezamkniętych) zawiadomień
   const kandydaci = await db.execute<{ id_osoby: number; id_klienta: number }>(sql`
     SELECT o.id_osoby, k.id_klienta
     FROM osoba o
@@ -281,6 +281,13 @@ export async function wykonajAnonimizacjeRODO(sesja: AktywnaSesja) {
         SELECT 1 FROM rezerwacja r
         WHERE r.id_klienta = k.id_klienta
           AND r.data_zlozenia >= ${granica}
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM rezerwacja r
+        JOIN umowa_najmu u ON u.id_rezerwacji = r.id_rezerwacji
+        JOIN zawiadomienie z ON z.id_umowy = u.id_umowy
+        WHERE r.id_klienta = k.id_klienta
+          AND z.status <> 'ZAMKNIETA'
       )
       AND EXISTS (
         SELECT 1 FROM rezerwacja r
