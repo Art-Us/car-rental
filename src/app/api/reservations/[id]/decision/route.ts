@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
-import { decyzjaKierownikaORezerwacji } from "@/db/repo/najem.repo";
+import { BladRezerwacji, decyzjaKierownikaORezerwacji } from "@/db/repo/najem.repo";
 import { parsujDodatnieId } from "@/lib/http";
 
 export async function POST(
@@ -30,6 +30,9 @@ export async function POST(
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if (err instanceof BladRezerwacji) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    }
     const msg = err instanceof Error ? err.message : "Błąd decyzji o rezerwacji.";
     return NextResponse.json({ error: msg }, { status: 400 });
   }
