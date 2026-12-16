@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 import { pobierzSesje } from "@/lib/auth/session";
 import { formatujCzasPolski, parsujTstzrange } from "@/domain/wspolne/czas";
+import { pobierzZdjecieSamochodu } from "@/lib/car-images";
 import { LogoutButton } from "@/components/logout-button";
 import { StatusSprawyBadge } from "@/components/badges";
 import { ReklamacjaKlientaForm } from "@/components/reklamacja-klienta-form";
@@ -232,9 +233,28 @@ export default async function PanelKlientaPage() {
                   key={rez.id_rezerwacji}
                   className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs"
                 >
-                  <div className="border-b border-neutral-100 px-4 py-2 flex justify-between items-center bg-neutral-50">
-                    <span className="text-[11px] font-mono text-neutral-500">Rezerwacja #{rez.id_rezerwacji}</span>
-                    <span className="text-[11px] font-medium text-neutral-700">{meta.status_rezerwacji}</span>
+                  <div className="aspect-[16/9] w-full bg-[#F3F4F6] relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={pobierzZdjecieSamochodu(sam.marka, sam.model)}
+                      alt={`${sam.marka} ${sam.model}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <span
+                      className={`absolute top-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-md ${
+                        meta.status_rezerwacji === "OCZEKUJE_ZGODY"
+                          ? "bg-amber-50/95 text-amber-800"
+                          : meta.status_rezerwacji === "ODRZUCONA"
+                            ? "bg-rose-50/95 text-rose-700"
+                            : "bg-white/90 text-emerald-700"
+                      }`}
+                    >
+                      {meta.status_rezerwacji === "OCZEKUJE_ZGODY"
+                        ? "Oczekuje na akceptację"
+                        : meta.status_rezerwacji === "ZREALIZOWANA"
+                          ? "Umowa zawarta"
+                          : meta.status_rezerwacji}
+                    </span>
                   </div>
                   <div className="p-4 space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
