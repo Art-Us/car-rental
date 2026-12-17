@@ -77,6 +77,7 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/panel/ustawienia");
+    revalidatePath("/panel/flota");
     return NextResponse.json(
       { pracownik: { ...nowy, aktywne: true }, totp_sekret: sekret },
       { status: 201 },

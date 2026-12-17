@@ -71,9 +71,16 @@ export function ZawiadomienieSplitScreen({
     return dow === 0 && dzien >= 25;
   })();
 
+  function ustawPodgladPliku(file: File | null) {
+    if (lokalnyPreviewUrl) {
+      URL.revokeObjectURL(lokalnyPreviewUrl);
+    }
+    setPlikSkanu(file);
+    setLokalnyPreviewUrl(file ? URL.createObjectURL(file) : null);
+  }
+
   function zastosujScenariuszA() {
-    setPlikSkanu(null);
-    setLokalnyPreviewUrl(null);
+    ustawPodgladPliku(null);
     setDemoSkan("demo-fotoradar-gitd.png");
     setForm({
       id_organu: organy.find((o) => o.typ === "GITD")?.id_organu || organy[0]?.id_organu || 1,
@@ -93,8 +100,7 @@ export function ZawiadomienieSplitScreen({
   }
 
   function zastosujScenariuszBBufor() {
-    setPlikSkanu(null);
-    setLokalnyPreviewUrl(null);
+    ustawPodgladPliku(null);
     setDemoSkan("demo-bufor-straz.png");
     setForm({
       id_organu:
@@ -116,8 +122,7 @@ export function ZawiadomienieSplitScreen({
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] || null;
-    setPlikSkanu(file);
-    setLokalnyPreviewUrl(file ? URL.createObjectURL(file) : null);
+    ustawPodgladPliku(file);
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -204,7 +209,7 @@ export function ZawiadomienieSplitScreen({
               Wgraj plik
               <input
                 type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.svg"
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
                 onChange={handleFileChange}
                 className="hidden"
               />
@@ -217,8 +222,7 @@ export function ZawiadomienieSplitScreen({
                 key={d.id}
                 type="button"
                 onClick={() => {
-                  setPlikSkanu(null);
-                  setLokalnyPreviewUrl(null);
+                  ustawPodgladPliku(null);
                   setDemoSkan(d.id);
                 }}
                 className={`rounded-lg px-2.5 py-1 font-medium transition cursor-pointer ${

@@ -7,6 +7,7 @@ import {
   type KonfiguracjaRegul,
 } from "@/domain/wspolne/konfiguracja";
 import { ETYKIETY_ROL, type RolaUzytkownika } from "@/domain/wspolne/rbac";
+import { parsujDaterangeInkluzywnie } from "@/domain/wspolne/czas";
 import {
   Save,
   ShieldCheck,
@@ -76,19 +77,6 @@ const TYPY_ORGANOW: Array<{ value: string; label: string }> = [
   { value: "ZSPP", label: "Zarząd Strefy Płatnego Parkowania" },
   { value: "INNY", label: "Inny organ" },
 ];
-
-function parsujDateRangeClient(range: string): { od: string; doDaty: string } {
-  const m = /^([\[(])(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})([\])])$/.exec(range.trim());
-  if (!m) return { od: "", doDaty: "" };
-  const od = m[2];
-  let doDaty = m[3];
-  if (m[4] === ")") {
-    const dt = new Date(`${doDaty}T00:00:00Z`);
-    dt.setUTCDate(dt.getUTCDate() - 1);
-    doDaty = dt.toISOString().slice(0, 10);
-  }
-  return { od, doDaty };
-}
 
 export function UstawieniaPanelClient({
   aktualnyPracownikId,
@@ -259,7 +247,7 @@ export function UstawieniaPanelClient({
         setBlad(d.error || "Błąd dodawania cennika.");
         return;
       }
-      const { od, doDaty } = parsujDateRangeClient(d.cennik.okres_obowiazywania);
+      const { od, doDaty } = parsujDaterangeInkluzywnie(d.cennik.okres_obowiazywania);
       setListaCennikow((prev) => [
         {
           id_cennika: d.cennik.id_cennika,
@@ -307,7 +295,7 @@ export function UstawieniaPanelClient({
         setBlad(d.error || "Błąd aktualizacji cennika.");
         return;
       }
-      const { od, doDaty } = parsujDateRangeClient(d.cennik.okres_obowiazywania);
+      const { od, doDaty } = parsujDaterangeInkluzywnie(d.cennik.okres_obowiazywania);
       setListaCennikow((prev) =>
         prev.map((c) =>
           c.id_cennika === idCennika
@@ -934,9 +922,14 @@ export function UstawieniaPanelClient({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      disabled={zapisywanie || c.liczba_umow > 0}
                       onClick={() => rozpocznijEdycjeCennika(c)}
-                      title="Edytuj cennik"
-                      className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+                      title={
+                        c.liczba_umow > 0
+                          ? "Cennik używany przez zawarte umowy — stawki historyczne są zablokowane (WF-05)"
+                          : "Edytuj cennik"
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <Pencil className="h-3 w-3" /> Edytuj
                     </button>

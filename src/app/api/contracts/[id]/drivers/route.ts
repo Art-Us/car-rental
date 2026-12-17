@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { umowa_najmu, umowa_kierowca, osoba } from "@/db/schema";
@@ -51,6 +52,7 @@ export async function POST(
       po: { id_umowy: idUmowy, id_osoby: idOsoby },
     });
 
+    revalidatePath("/panel/umowy");
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Błąd dodawania kierowcy.";
@@ -87,5 +89,6 @@ export async function DELETE(
     rekord_id: `${idUmowy}:${idOsoby}`,
   });
 
+  revalidatePath("/panel/umowy");
   return NextResponse.json({ ok: true });
 }

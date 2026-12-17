@@ -19,8 +19,11 @@ import {
 } from "./badges";
 import { pobierzZdjecieSamochodu } from "@/lib/car-images";
 
+const MAILPIT_URL = process.env.NEXT_PUBLIC_MAILPIT_URL || "http://localhost:8025";
+
 interface KartaSprawyProps {
   progPowaznegoKmh?: number;
+  mnoznikKaucjiB?: number;
   dane: {
     zawiadomienie: {
       id_zawiadomienia: number;
@@ -115,7 +118,11 @@ function aktywnyKrok(status: string): number {
   return 4;
 }
 
-export function KartaSprawyClient({ dane, progPowaznegoKmh = 50 }: KartaSprawyProps) {
+export function KartaSprawyClient({
+  dane,
+  progPowaznegoKmh = 50,
+  mnoznikKaucjiB = 1.5,
+}: KartaSprawyProps) {
   const router = useRouter();
   const z = dane.zawiadomienie;
   const krok = aktywnyKrok(z.status);
@@ -397,7 +404,11 @@ export function KartaSprawyClient({ dane, progPowaznegoKmh = 50 }: KartaSprawyPr
                     {dane.propozycjaRB04.nazwa_wskazanego}
                   </span>
                   {dane.umowa && (
-                    <KategoriaBadge kategoria={dane.umowa.kategoria_klienta} pokazOpis />
+                    <KategoriaBadge
+                      kategoria={dane.umowa.kategoria_klienta}
+                      pokazOpis
+                      mnoznikKaucjiB={mnoznikKaucjiB}
+                    />
                   )}
                 </div>
                 <div className="text-neutral-600">
@@ -508,21 +519,23 @@ export function KartaSprawyClient({ dane, progPowaznegoKmh = 50 }: KartaSprawyPr
                 </span>
                 <div className="flex items-center gap-2">
                   <a
-                    href="http://localhost:8025"
+                    href={MAILPIT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-2.5 py-1 text-[11px] font-medium text-neutral-600 hover:bg-neutral-50"
                   >
                     <Mail className="h-3 w-3" /> Mailpit <ExternalLink className="h-3 w-3" />
                   </a>
-                  {!dane.oplata.oplacona && dane.oplata.reklamacja?.decyzja !== "UZNANA" && (
-                    <Link
-                      href={`/panel-klienta/platnosc/${dane.oplata.id_oplaty}`}
-                      className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-800"
-                    >
-                      Bramka płatności
-                    </Link>
-                  )}
+                  {!dane.oplata.oplacona &&
+                    dane.oplata.reklamacja?.decyzja !== "UZNANA" &&
+                    z.status !== "REKLAMACJA" && (
+                      <Link
+                        href={`/panel-klienta/platnosc/${dane.oplata.id_oplaty}`}
+                        className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-800"
+                      >
+                        Bramka płatności
+                      </Link>
+                    )}
                 </div>
               </div>
 

@@ -134,6 +134,7 @@ export default async function KartaSprawyPage({
     <KartaSprawyClient
       dane={daneSerializowane}
       progPowaznegoKmh={konfig.prog_powaznego_przekroczenia_kmh}
+      mnoznikKaucjiB={konfig.mnoznik_kaucji_b}
     />
   );
 }

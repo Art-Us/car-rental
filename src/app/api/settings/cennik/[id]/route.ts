@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { cennik, umowa_najmu } from "@/db/schema";
@@ -46,6 +46,20 @@ export async function PATCH(
       return NextResponse.json({ error: "Nie znaleziono cennika." }, { status: 404 });
     }
 
+    const [uzyciaEdycja] = await db
+      .select({ ile: count() })
+      .from(umowa_najmu)
+      .where(eq(umowa_najmu.id_cennika, idCennika));
+
+    if ((uzyciaEdycja?.ile ?? 0) > 0) {
+      return NextResponse.json(
+        {
+          error: `Nie można edytować cennika przypisanego do ${uzyciaEdycja.ile} zawartych umów najmu (wymóg historycznych stawek WF-05 / RB-05). Utwórz nowy cennik dla kolejnego okresu.`,
+        },
+        { status: 409 },
+      );
+    }
+
     const body = await request.json();
     const parsed = edycjaCennikaSchema.safeParse(body);
     if (!parsed.success) {
@@ -56,10 +70,35 @@ export async function PATCH(
     }
 
     const d = parsed.data;
+    const nowyZakres = `[${d.od},${d.do}]`;
+
+    const [kolizja] = await db
+      .select({
+        id_cennika: cennik.id_cennika,
+        okres_obowiazywania: cennik.okres_obowiazywania,
+      })
+      .from(cennik)
+      .where(
+        and(
+          ne(cennik.id_cennika, idCennika),
+          sql`${cennik.okres_obowiazywania} && ${nowyZakres}::daterange`,
+        ),
+      )
+      .limit(1);
+
+    if (kolizja) {
+      return NextResponse.json(
+        {
+          error: `Okres ${d.od} — ${d.do} nakłada się na istniejący cennik #${kolizja.id_cennika} (${kolizja.okres_obowiazywania}). Okresy cenników nie mogą na siebie zachodzić.`,
+        },
+        { status: 409 },
+      );
+    }
+
     const [po] = await db
       .update(cennik)
       .set({
-        okres_obowiazywania: `[${d.od},${d.do}]`,
+        okres_obowiazywania: nowyZakres,
         stawka_doby: d.stawka_doby.toFixed(2),
         kaucja_podstawowa: d.kaucja_podstawowa.toFixed(2),
         oplata_administracyjna: d.oplata_administracyjna.toFixed(2),

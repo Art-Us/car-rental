@@ -41,9 +41,22 @@ export function przyjaznyBladSerwera(err: unknown, domyslny = "Wystąpił błąd
   }
 
   if (code === "23P01") {
+    if (constraint.includes("cennik")) {
+      return {
+        status: 409,
+        komunikat: "Okres obowiązywania cennika nakłada się na inny istniejący cennik.",
+      };
+    }
     return {
       status: 409,
       komunikat: "Kolizja terminów — wybrany pojazd jest już zajęty w podanym przedziale czasu.",
+    };
+  }
+
+  if (code === "23503") {
+    return {
+      status: 400,
+      komunikat: "Wybrany powiązany rekord nie istnieje lub jest nadal używany w systemie.",
     };
   }
 

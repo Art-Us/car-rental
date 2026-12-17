@@ -38,10 +38,14 @@ export function KlienciPanelClient({
   rola,
   widziSzczegoly,
   klienci,
+  oknoRyzykaMiesiace = 12,
+  mnoznikKaucjiB = 1.5,
 }: {
   rola: RolaUzytkownika;
   widziSzczegoly: boolean;
   klienci: KlientRow[];
+  oknoRyzykaMiesiace?: number;
+  mnoznikKaucjiB?: number;
 }) {
   const router = useRouter();
   const mozeDodawac = rola === "PRACOWNIK_PUNKTU" || rola === "KIEROWNIK";
@@ -263,7 +267,9 @@ export function KlienciPanelClient({
               <th className="px-5 py-3 font-medium">Identyfikacja</th>
               <th className="px-5 py-3 font-medium">Kontakt</th>
               <th className="px-5 py-3 font-medium">Kategoria</th>
-              {widziSzczegoly && <th className="px-5 py-3 font-medium">Sprawy (12 mies.)</th>}
+              {widziSzczegoly && (
+                <th className="px-5 py-3 font-medium">Sprawy ({oknoRyzykaMiesiace} mies.)</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -283,7 +289,11 @@ export function KlienciPanelClient({
                   <div className="text-[11px] text-neutral-400">{k.telefon}</div>
                 </td>
                 <td className="px-5 py-3.5">
-                  <KategoriaBadge kategoria={k.kategoria} pokazOpis />
+                  <KategoriaBadge
+                    kategoria={k.kategoria}
+                    pokazOpis
+                    mnoznikKaucjiB={mnoznikKaucjiB}
+                  />
                 </td>
                 {widziSzczegoly && (
                   <td className="px-5 py-3.5 text-neutral-600">

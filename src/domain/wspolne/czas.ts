@@ -272,15 +272,18 @@ export function formatujTstzrange(od: Date, doDaty: Date): string {
 }
 
 /**
- * Parsuje zakres PostgreSQL DATERANGE (np. '[2026-01-01,2026-12-31)') na granice ISO.
+ * Parsuje zakres PostgreSQL DATERANGE (np. '[2026-01-01,2027-01-01)') na daty inkluzywne [od, doDaty].
+ * Dla półotwartego końca ')' cofa datę końcową o 1 dzień, zgodnie z normalizacją PostgreSQL.
  */
-export function parsujDaterange(rangeStr: string): { od: string; do: string; otwartyKoniec: boolean } {
-  const otwartyKoniec = rangeStr.trim().endsWith(")");
-  const cleaned = rangeStr.trim().replace(/^[\[(]/, "").replace(/[\])]$/, "");
-  const parts = cleaned.split(",").map((p) => p.trim().replace(/^"|"$/g, ""));
-  return {
-    od: parts[0] || "",
-    do: parts[1] || "",
-    otwartyKoniec,
-  };
+export function parsujDaterangeInkluzywnie(rangeStr: string): { od: string; doDaty: string } {
+  const m = /^([\[(])(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})([\])])$/.exec(rangeStr.trim());
+  if (!m) return { od: "", doDaty: "" };
+  const od = m[2];
+  let doDaty = m[3];
+  if (m[4] === ")") {
+    const dt = new Date(`${doDaty}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() - 1);
+    doDaty = dt.toISOString().slice(0, 10);
+  }
+  return { od, doDaty };
 }

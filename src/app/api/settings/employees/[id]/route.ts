@@ -142,6 +142,7 @@ export async function PATCH(
     });
 
     revalidatePath("/panel/ustawienia");
+    revalidatePath("/panel/flota");
 
     return NextResponse.json({
       pracownik: { ...zaktualizowany, aktywne: noweAktywne },
@@ -225,6 +226,7 @@ export async function DELETE(
     });
 
     revalidatePath("/panel/ustawienia");
+    revalidatePath("/panel/flota");
 
     return NextResponse.json({ ok: true, id_pracownika: idPracownika });
   } catch (err) {

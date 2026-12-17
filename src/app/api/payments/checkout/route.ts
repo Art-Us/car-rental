@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -101,6 +102,12 @@ export async function POST(request: Request) {
       kwota: doZaplaty,
       id_transakcji_operatora: txId,
     });
+
+    revalidatePath("/panel-klienta");
+    revalidatePath(`/panel-klienta/platnosc/${idOplaty}`);
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath("/panel/raporty");
+    revalidatePath("/panel/dashboard");
 
     return NextResponse.json({
       ok: true,

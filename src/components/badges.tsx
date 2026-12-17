@@ -4,10 +4,13 @@ import { ETYKIETY_STATUSOW, type StatusSprawyKod } from "@/domain/proces4-zawiad
 export function KategoriaBadge({
   kategoria,
   pokazOpis = false,
+  mnoznikKaucjiB = 1.5,
 }: {
   kategoria: string;
   pokazOpis?: boolean;
+  mnoznikKaucjiB?: number;
 }) {
+  const procentKaucjiB = Math.round((mnoznikKaucjiB - 1) * 100);
   const styles: Record<string, { pill: string; opis: string }> = {
     A: {
       pill: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
@@ -15,7 +18,7 @@ export function KategoriaBadge({
     },
     B: {
       pill: "bg-amber-50 text-amber-800 ring-amber-200/80",
-      opis: "Kaucja +50%",
+      opis: procentKaucjiB > 0 ? `Kaucja +${procentKaucjiB}%` : "Kaucja standardowa",
     },
     C: {
       pill: "bg-rose-50 text-rose-700 ring-rose-200/80",

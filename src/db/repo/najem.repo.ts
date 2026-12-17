@@ -18,6 +18,8 @@ import {
   historia_statusu,
   slad_decyzyjny_sprawy,
   wewnetrzne_uzycie,
+  pracownik,
+  konto_autoryzacja,
 } from "@/db/schema";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { pobierzBiezacaKategorieKlienta } from "./zawiadomienia.repo";
@@ -822,6 +824,19 @@ export async function zarejestrujWplateZWebhooka(wejscie: {
   if (!op) throw new Error("Nie znaleziono opłaty.");
 
   const wynik = await db.transaction(async (tx) => {
+    // Blokada wiersza opłaty (FOR UPDATE) chroni przed równoczesnym podwójnym księgowaniem
+    await tx.execute(sql`SELECT id_oplaty FROM oplata WHERE id_oplaty = ${op.id_oplaty} FOR UPDATE`);
+
+    const wplatyPrzed = await tx
+      .select()
+      .from(platnosc)
+      .where(eq(platnosc.id_oplaty, op.id_oplaty));
+
+    const sumaPrzed = wplatyPrzed.reduce((acc, p) => acc + Number(p.kwota), 0);
+    if (sumaPrzed + 0.001 >= Number(op.kwota)) {
+      throw new Error("Ta opłata została już w pełni uregulowana.");
+    }
+
     const [nowaPl] = await tx
       .insert(platnosc)
       .values({
@@ -831,12 +846,7 @@ export async function zarejestrujWplateZWebhooka(wejscie: {
       })
       .returning();
 
-    const wszystkieWplaty = await tx
-      .select()
-      .from(platnosc)
-      .where(eq(platnosc.id_oplaty, op.id_oplaty));
-
-    const suma = wszystkieWplaty.reduce((acc, p) => acc + Number(p.kwota), 0);
+    const suma = sumaPrzed + wejscie.kwota;
     const oplaconaWCalosci = suma + 0.001 >= Number(op.kwota);
     let zamknietoSprawe = false;
 
@@ -921,13 +931,86 @@ export async function dodajWewnetrzneUzycie(
     throw new Error("Czas zakończenia wewnętrznego użycia musi być późniejszy niż rozpoczęcia.");
   }
 
+  const [[auto], [prac]] = await Promise.all([
+    db
+      .select({ id_samochodu: samochod.id_samochodu, nr_rejestracyjny: samochod.nr_rejestracyjny, stan: samochod.stan })
+      .from(samochod)
+      .where(eq(samochod.id_samochodu, wejscie.id_samochodu))
+      .limit(1),
+    db
+      .select({ id_pracownika: pracownik.id_pracownika, aktywne: konto_autoryzacja.aktywne })
+      .from(pracownik)
+      .leftJoin(konto_autoryzacja, eq(pracownik.id_pracownika, konto_autoryzacja.id_pracownika))
+      .where(eq(pracownik.id_pracownika, wejscie.id_pracownika))
+      .limit(1),
+  ]);
+
+  if (!auto) {
+    throw new Error("Wybrany samochód nie istnieje.");
+  }
+  if (auto.stan === "WYCOFANY") {
+    throw new Error(
+      `Samochód ${auto.nr_rejestracyjny} jest wycofany z floty — nie można zaplanować użycia służbowego.`,
+    );
+  }
+  if (!prac || prac.aktywne === false) {
+    throw new Error("Wybrany pracownik nie istnieje lub jego konto jest dezaktywowane.");
+  }
+
+  const nowyZakres = formatujTstzrange(wejscie.od, wejscie.doDaty);
+
+  // Sprawdź kolizję z aktywnymi rezerwacjami tego samego pojazdu
+  const [kolizjaRez] = await db
+    .select({ id_rezerwacji: rezerwacja.id_rezerwacji })
+    .from(rezerwacja)
+    .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
+    .where(
+      and(
+        eq(rezerwacja.id_samochodu, wejscie.id_samochodu),
+        inArray(rezerwacja_meta.status_rezerwacji, [
+          "OCZEKUJE_ZGODY",
+          "OCZEKUJE_PLATNOSCI",
+          "POTWIERDZONA",
+          "ZREALIZOWANA",
+        ]),
+        sql`${rezerwacja.planowany_okres} && ${nowyZakres}::tstzrange`,
+      ),
+    )
+    .limit(1);
+
+  if (kolizjaRez) {
+    throw new Error(
+      `Kolizja terminów! Samochód ${auto.nr_rejestracyjny} ma rezerwację #${kolizjaRez.id_rezerwacji} w tym przedziale czasu.`,
+    );
+  }
+
+  // Sprawdź kolizję z faktycznie otwartą (wydaną, niezwróconą) lub nakładającą się umową najmu
+  const [kolizjaUmowa] = await db
+    .select({ nr_umowy: umowa_najmu.nr_umowy })
+    .from(umowa_najmu)
+    .innerJoin(rezerwacja, eq(umowa_najmu.id_rezerwacji, rezerwacja.id_rezerwacji))
+    .where(
+      and(
+        eq(rezerwacja.id_samochodu, wejscie.id_samochodu),
+        isNotNull(umowa_najmu.faktyczne_wydanie),
+        sql`tstzrange(${umowa_najmu.faktyczne_wydanie}, COALESCE(${umowa_najmu.faktyczny_zwrot}, 'infinity'::timestamptz), '[]') && ${nowyZakres}::tstzrange`,
+      ),
+    )
+    .limit(1);
+
+  if (kolizjaUmowa) {
+    throw new Error(
+      `Kolizja terminów! Samochód ${auto.nr_rejestracyjny} jest w tym czasie objęty umową najmu ${kolizjaUmowa.nr_umowy}.`,
+    );
+  }
+
   try {
     const [nowe] = await db
       .insert(wewnetrzne_uzycie)
       .values({
         id_samochodu: wejscie.id_samochodu,
         id_pracownika: wejscie.id_pracownika,
-        okres: formatujTstzrange(wejscie.od, wejscie.doDaty),
+        okres: nowyZakres,
         cel: wejscie.cel.trim(),
       })
       .returning();

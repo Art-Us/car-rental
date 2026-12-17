@@ -66,6 +66,7 @@ export async function PUT(request: Request) {
     revalidatePath("/panel/raporty");
     revalidatePath("/panel/zawiadomienia");
     revalidatePath("/panel/zawiadomienia/nowe");
+    revalidatePath("/panel/klienci");
     revalidatePath("/rezerwacja");
     return NextResponse.json({ ok: true, konfiguracja: po });
   } catch (err) {

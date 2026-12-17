@@ -21,7 +21,7 @@ function utworzTransporter() {
 }
 
 export async function wyslijEmail(params: {
-  typ: "OPLATA_ADM" | "ALERT_TERMINU" | "REKLAMACJA_DECYZJA" | "REZERWACJA_C";
+  typ: "OPLATA_ADM" | "ALERT_TERMINU" | "REKLAMACJA_DECYZJA";
   doEmail: string;
   temat: string;
   tekst: string;

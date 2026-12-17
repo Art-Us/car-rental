@@ -14,24 +14,10 @@ import {
 import { pobierzSesje } from "@/lib/auth/session";
 import { mozeEdytowacKonfiguracje } from "@/domain/wspolne/rbac";
 import { pobierzKonfiguracjeRegul } from "@/db/repo/konfiguracja.repo";
-import { formatujCzasPolski } from "@/domain/wspolne/czas";
+import { formatujCzasPolski, parsujDaterangeInkluzywnie } from "@/domain/wspolne/czas";
 import { UstawieniaPanelClient } from "@/components/ustawienia-panel-client";
 
 export const dynamic = "force-dynamic";
-
-function parsujDateRangeDoInkluzywnych(range: string): { od: string; doDaty: string } {
-  const m = /^([\[(])(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})([\])])$/.exec(range.trim());
-  if (!m) return { od: "", doDaty: "" };
-  const od = m[2];
-  let doDaty = m[3];
-  // PostgreSQL normalizuje DATERANGE do [od, do+1) — cofamy o 1 dzień dla półotwartego końca ')'
-  if (m[4] === ")") {
-    const dt = new Date(`${doDaty}T00:00:00Z`);
-    dt.setUTCDate(dt.getUTCDate() - 1);
-    doDaty = dt.toISOString().slice(0, 10);
-  }
-  return { od, doDaty };
-}
 
 export default async function PanelUstawieniaPage() {
   const sesja = (await pobierzSesje())!;
@@ -75,7 +61,7 @@ export default async function PanelUstawieniaPage() {
       aktualnyPracownikId={sesja.id_pracownika ?? 0}
       konfiguracja={konfig}
       cenniki={cenniki.map((c) => {
-        const { od, doDaty } = parsujDateRangeDoInkluzywnych(c.okres_obowiazywania);
+        const { od, doDaty } = parsujDaterangeInkluzywnie(c.okres_obowiazywania);
         return {
           id_cennika: c.id_cennika,
           okres_obowiazywania: c.okres_obowiazywania,
