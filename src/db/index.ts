@@ -1,10 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
-
-const connectionString =
-  process.env.DATABASE_URL ||
-  "postgresql://wypozyczalnia:wypozyczalnia_haslo@localhost:5432/wypozyczalnia";
+import { utworzOpcjePuliPg } from "./pg-config";
 
 const globalForDb = globalThis as unknown as {
   pgPool?: Pool;
@@ -13,7 +10,7 @@ const globalForDb = globalThis as unknown as {
 export const pool =
   globalForDb.pgPool ??
   new Pool({
-    connectionString,
+    ...utworzOpcjePuliPg(),
     max: 15,
   });
 

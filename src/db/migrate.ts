@@ -1,13 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
+import { utworzOpcjePuliPg } from "./pg-config";
 
 async function runMigrations() {
-  const connectionString =
-    process.env.DATABASE_URL ||
-    "postgresql://wypozyczalnia:wypozyczalnia_haslo@localhost:5432/wypozyczalnia";
-
-  const pool = new Pool({ connectionString });
+  const pool = new Pool(utworzOpcjePuliPg());
 
   try {
     const migrationsDir = path.resolve(process.cwd(), "src/db/migrations");

@@ -27,7 +27,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/src/db/migrations ./src/db/migrations
 COPY --from=builder --chown=nextjs:nodejs /app/storage/scans ./storage/scans
 
-RUN mkdir -p /storage/scans && chown -R nextjs:nodejs /storage/scans
+RUN mkdir -p /app/storage/scans /app/storage/cars && chown -R nextjs:nodejs /app/storage
 
 USER nextjs
 EXPOSE 3000

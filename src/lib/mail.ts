@@ -34,19 +34,25 @@ export async function wyslijEmail(params: {
   let wyslanoSmtp = false;
   let blad: string | undefined;
 
-  try {
-    const transporter = utworzTransporter();
-    await transporter.sendMail({
-      from,
-      to: params.doEmail,
-      subject: params.temat,
-      text: params.tekst,
-      html: params.html,
-    });
-    wyslanoSmtp = true;
-  } catch (err) {
-    blad = err instanceof Error ? err.message : String(err);
-    console.warn(`[mail] Nie udało się wysłać SMTP do ${params.doEmail}: ${blad}`);
+  const smtpWylaczone =
+    process.env.SMTP_ENABLED === "false" ||
+    (process.env.NODE_ENV === "production" && !process.env.SMTP_HOST);
+
+  if (!smtpWylaczone) {
+    try {
+      const transporter = utworzTransporter();
+      await transporter.sendMail({
+        from,
+        to: params.doEmail,
+        subject: params.temat,
+        text: params.tekst,
+        html: params.html,
+      });
+      wyslanoSmtp = true;
+    } catch (err) {
+      blad = err instanceof Error ? err.message : String(err);
+      console.warn(`[mail] Nie udało się wysłać SMTP do ${params.doEmail}: ${blad}`);
+    }
   }
 
   await db.insert(log_powiadomien).values({

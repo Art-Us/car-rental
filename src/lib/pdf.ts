@@ -11,6 +11,7 @@ import type { DokumentWskazaniaModel } from "@/domain/proces4-zawiadomienia/4.4-
 const KANDYDACI_FONT_REGULAR = [
   "C:/Windows/Fonts/arial.ttf",
   "C:/Windows/Fonts/segoeui.ttf",
+  "/usr/share/fonts/dejavu/DejaVuSans.ttf",
   "/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf",
   "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 ];
@@ -18,6 +19,7 @@ const KANDYDACI_FONT_REGULAR = [
 const KANDYDACI_FONT_BOLD = [
   "C:/Windows/Fonts/arialbd.ttf",
   "C:/Windows/Fonts/segoeuib.ttf",
+  "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
   "/usr/share/fonts/ttf-dejavu/DejaVuSans-Bold.ttf",
   "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
 ];
