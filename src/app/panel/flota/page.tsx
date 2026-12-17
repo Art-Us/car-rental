@@ -4,6 +4,7 @@ import {
   punkt_obslugi,
   leasingodawca,
   pracownik,
+  konto_autoryzacja,
   wewnetrzne_uzycie,
   samochod,
 } from "@/db/schema";
@@ -18,11 +19,15 @@ export const dynamic = "force-dynamic";
 export default async function PanelFlotaPage() {
   const sesja = (await pobierzSesje())!;
 
-  const [flotaRows, punkty, leasingi, pracownicy, uzyciaRows] = await Promise.all([
+  const [flotaRows, punkty, leasingi, pracRows, uzyciaRows] = await Promise.all([
     pobierzFloteZPunktami(),
     db.select().from(punkt_obslugi),
     db.select().from(leasingodawca),
-    db.select().from(pracownik),
+    db
+      .select({ pr: pracownik, aktywne: konto_autoryzacja.aktywne })
+      .from(pracownik)
+      .leftJoin(konto_autoryzacja, eq(pracownik.id_pracownika, konto_autoryzacja.id_pracownika))
+      .orderBy(pracownik.id_pracownika),
     db
       .select({
         uz: wewnetrzne_uzycie,
@@ -34,6 +39,8 @@ export default async function PanelFlotaPage() {
       .innerJoin(pracownik, eq(wewnetrzne_uzycie.id_pracownika, pracownik.id_pracownika))
       .orderBy(desc(wewnetrzne_uzycie.id_uzycia)),
   ]);
+
+  const pracownicy = pracRows.filter((r) => r.aktywne !== false).map((r) => r.pr);
 
   const uzycia = uzyciaRows.map(({ uz, sam, pr }) => {
     const o = parsujTstzrange(uz.okres);

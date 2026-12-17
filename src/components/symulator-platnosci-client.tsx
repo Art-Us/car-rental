@@ -22,6 +22,10 @@ export function SymulatorPlatnosciClient({
 
   async function zaplac() {
     setBlad(null);
+    if (metoda === "BLIK" && kodBlik.trim().length !== 6) {
+      setBlad("Wpisz 6-cyfrowy kod BLIK.");
+      return;
+    }
     setLadowanie(true);
     try {
       const res = await fetch("/api/payments/checkout", {

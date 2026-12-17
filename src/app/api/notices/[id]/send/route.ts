@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { zarejestrujWysylkeIObciarz } from "@/db/repo/zawiadomienia.repo";
 import { KANALY_WYSYLKI, type KanalWysylki } from "@/domain/proces4-zawiadomienia";
@@ -25,6 +26,13 @@ export async function POST(
     }
 
     const wynik = await zarejestrujWysylkeIObciarz(idNum, kanal, auth.sesja);
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath(`/panel/zawiadomienia/${idNum}`);
+    revalidatePath("/panel/klienci");
+    revalidatePath("/panel/raporty");
+    revalidatePath("/panel/dashboard");
+    revalidatePath("/panel-klienta");
+
     return NextResponse.json({ ok: true, ...wynik });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Błąd rejestracji wysyłki wskazania.";

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { BladRezerwacji, oplacRezerwacje } from "@/db/repo/najem.repo";
 import { parsujDodatnieId } from "@/lib/http";
@@ -47,6 +48,10 @@ export async function POST(
       metoda as "BLIK" | "KARTA" | "PRZELEW" | "GOTOWKA_PUNKT",
       auth.sesja,
     );
+
+    revalidatePath("/panel/rezerwacje");
+    revalidatePath("/panel-klienta");
+    revalidatePath(`/panel-klienta/platnosc-rezerwacji/${idRezerwacji}`);
 
     return NextResponse.json(wynik, { status: 200 });
   } catch (err) {

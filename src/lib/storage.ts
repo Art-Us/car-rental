@@ -16,7 +16,7 @@ export function pobierzKatalogSkanow(): string {
   return resolved;
 }
 
-const DOZWOLONE_ROZSZERZENIA = new Set([".pdf", ".png", ".jpg", ".jpeg", ".webp", ".svg"]);
+const DOZWOLONE_ROZSZERZENIA = new Set([".pdf", ".png", ".jpg", ".jpeg", ".webp"]);
 
 export function zapiszPlikSkanu(
   oryginalnaNazwa: string,
@@ -25,7 +25,7 @@ export function zapiszPlikSkanu(
   const ext = path.extname(oryginalnaNazwa).toLowerCase() || ".pdf";
   if (!DOZWOLONE_ROZSZERZENIA.has(ext)) {
     throw new Error(
-      `Niedozwolony format skanu (${ext}). Dozwolone: PDF, PNG, JPG, WEBP, SVG.`,
+      `Niedozwolony format skanu (${ext}). Dozwolone: PDF, PNG, JPG, WEBP.`,
     );
   }
   if (bufor.length > 15 * 1024 * 1024) {

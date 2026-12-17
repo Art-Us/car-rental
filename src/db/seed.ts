@@ -557,7 +557,7 @@ async function seed() {
     { id_rezerwacji: rezGolfAktywna.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", kwota_najmu: "945.00", wymagana_kaucja: "1800.00", oplacona: true, id_transakcji_platnosci: "PAY-REZ-SEED-006", data_platnosci: parsujCzasPolski("2026-12-10", "13:05") },
   ]);
 
-  const [umJanDemoA, umAnnaLuka1, umJohnLuka2, umFirmaCorolla, umGolfAktywna] = await db
+  const [umJanDemoA, umAnnaLuka1, umJohnLuka2, umFirmaCorolla] = await db
     .insert(umowa_najmu)
     .values([
       {

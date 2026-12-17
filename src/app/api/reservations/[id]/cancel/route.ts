@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { anulujRezerwacje, BladRezerwacji } from "@/db/repo/najem.repo";
 import { parsujDodatnieId } from "@/lib/http";
@@ -24,6 +25,10 @@ export async function POST(
     }
 
     const wynik = await anulujRezerwacje(idRezerwacji, auth.sesja);
+    revalidatePath("/panel/rezerwacje");
+    revalidatePath("/panel/dashboard");
+    revalidatePath("/panel-klienta");
+
     return NextResponse.json(wynik, { status: 200 });
   } catch (err) {
     if (err instanceof BladRezerwacji) {

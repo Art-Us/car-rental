@@ -27,6 +27,14 @@ const nowySamochodSchema = z.object({
 });
 
 export async function GET() {
+  const auth = await wymagajAutoryzacjiAPI([
+    "PRACOWNIK_PUNKTU",
+    "SPECJALISTA_ROZLICZEN",
+    "KIEROWNIK",
+  ]);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.komunikat }, { status: auth.status });
+  }
   const flota = await pobierzFloteZPunktami();
   return NextResponse.json({ flota });
 }

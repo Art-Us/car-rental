@@ -16,7 +16,6 @@ export interface KatalogAuto {
   paliwo: string;
   klasa: string;
   zdjecie: string;
-  powodNiedostepnosci?: string | null;
   stawkaDoby: number;
 }
 
@@ -35,7 +34,7 @@ export function KatalogFlotyClient({ auta }: { auta: KatalogAuto[] }) {
             Wybierz samochód
           </h2>
           <p className="mt-1 text-sm text-neutral-500">
-            Przejrzysta stawka dobowa i odbiór w dwóch punktach w Rzeszowie.
+            Przejrzysta stawka dobowa i odbiór w punktach obsługi wypożyczalni.
           </p>
         </div>
 

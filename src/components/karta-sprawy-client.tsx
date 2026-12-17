@@ -38,7 +38,12 @@ interface KartaSprawyProps {
     organ: { nazwa: string; typ: string; adres_korespondencyjny: string; adres_e_doreczen: string | null };
     naruszenie: { kod: string; nazwa: string; powazne: boolean };
     leasingodawca: { nazwa: string } | null;
-    samochod: { nr_rejestracyjny: string; marka: string; model: string } | null;
+    samochod: {
+      nr_rejestracyjny: string;
+      marka: string;
+      model: string;
+      zdjecie_url?: string | null;
+    } | null;
     umowa: {
       id_umowy: number;
       nr_umowy: string;
@@ -232,7 +237,11 @@ export function KartaSprawyClient({ dane, progPowaznegoKmh = 50 }: KartaSprawyPr
               <div className="sm:w-36 shrink-0 aspect-[16/10] sm:aspect-auto rounded-xl overflow-hidden bg-[#F3F4F6]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={pobierzZdjecieSamochodu(dane.samochod.marka, dane.samochod.model)}
+                  src={pobierzZdjecieSamochodu(
+                    dane.samochod.marka,
+                    dane.samochod.model,
+                    dane.samochod.zdjecie_url,
+                  )}
                   alt={dane.samochod.model}
                   className="h-full w-full object-cover"
                 />

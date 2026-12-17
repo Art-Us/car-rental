@@ -8,7 +8,6 @@ import {
   samochod,
   punkt_obslugi,
   umowa_najmu,
-  historia_kategorii,
 } from "@/db/schema";
 import { pobierzSesje } from "@/lib/auth/session";
 import { parsujTstzrange, formatujCzasPolski } from "@/domain/wspolne/czas";
@@ -19,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function PanelRezerwacjePage() {
   const sesja = (await pobierzSesje())!;
 
-  const [rezRows, klienciRows, autaRows, punktyRows, histKat] = await Promise.all([
+  const [rezRows, klienciRows, autaRows, punktyRows] = await Promise.all([
     db
       .select({
         rez: rezerwacja,
@@ -43,16 +42,7 @@ export default async function PanelRezerwacjePage() {
       .orderBy(klient.id_klienta),
     db.select().from(samochod).orderBy(samochod.id_samochodu),
     db.select().from(punkt_obslugi),
-    db
-      .select()
-      .from(historia_kategorii)
-      .orderBy(desc(historia_kategorii.data_przeliczenia), desc(historia_kategorii.id_wpisu)),
   ]);
-
-  const katMapa = new Map<number, string>();
-  for (const h of histKat) {
-    if (!katMapa.has(h.id_klienta)) katMapa.set(h.id_klienta, h.kategoria);
-  }
 
   const pktMapa = new Map(punktyRows.map((p) => [p.id_punktu, p.nazwa]));
 
@@ -61,7 +51,6 @@ export default async function PanelRezerwacjePage() {
     return {
       id_rezerwacji: rez.id_rezerwacji,
       klient_nazwa: kl.nazwa_firmy || `${os?.imie ?? ""} ${os?.nazwisko ?? ""}`.trim(),
-      kategoria_klienta: katMapa.get(kl.id_klienta) ?? "A",
       samochod_opis: `${sam.marka} ${sam.model} (${sam.nr_rejestracyjny})`,
       okres_tekst: `${formatujCzasPolski(okres.od)} — ${formatujCzasPolski(okres.do)}`,
       punkt_odbioru: pktMapa.get(meta.id_punktu_odbioru) || "Rzeszów",
@@ -77,7 +66,6 @@ export default async function PanelRezerwacjePage() {
   const klienciOpcje = klienciRows.map(({ kl, os }) => ({
     id_klienta: kl.id_klienta,
     nazwa: kl.nazwa_firmy || `${os?.imie ?? ""} ${os?.nazwisko ?? ""}`.trim(),
-    kategoria: katMapa.get(kl.id_klienta) ?? "A",
   }));
 
   return (

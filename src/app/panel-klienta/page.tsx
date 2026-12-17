@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   rezerwacja,
@@ -69,7 +69,11 @@ export default async function PanelKlientaPage() {
     .where(eq(rezerwacja.id_klienta, sesja.id_klienta))
     .orderBy(desc(oplata.data_naliczenia));
 
-  const wszystkiePlatnosci = await db.select().from(platnosc);
+  const oplataIds = oplatyRows.map((r) => r.op.id_oplaty);
+  const wszystkiePlatnosci =
+    oplataIds.length > 0
+      ? await db.select().from(platnosc).where(inArray(platnosc.id_oplaty, oplataIds))
+      : [];
   const wplatyMapa = new Map<number, number>();
   for (const p of wszystkiePlatnosci) {
     wplatyMapa.set(p.id_oplaty, (wplatyMapa.get(p.id_oplaty) ?? 0) + Number(p.kwota));
@@ -258,6 +262,18 @@ export default async function PanelKlientaPage() {
             Twoje rezerwacje i umowy
           </h2>
 
+          {rezerwacjeRows.length === 0 ? (
+            <div className="rounded-2xl border border-neutral-200/80 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-neutral-500">
+              <span>Nie masz jeszcze żadnych rezerwacji ani umów najmu.</span>
+              <Link
+                href="/rezerwacja"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 transition self-start sm:self-auto"
+              >
+                Zarezerwuj pierwszy samochód
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {rezerwacjeRows.map(({ rez, meta, sam, samMeta, um }) => {
               const okres = parsujTstzrange(rez.planowany_okres);
@@ -376,6 +392,7 @@ export default async function PanelKlientaPage() {
               );
             })}
           </div>
+          )}
         </section>
       </main>
     </div>

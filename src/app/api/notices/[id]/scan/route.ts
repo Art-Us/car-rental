@@ -50,6 +50,8 @@ export async function GET(
         "Content-Type": contentType,
         "Content-Disposition": `inline; filename="${nazwaPliku}"`,
         "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox",
       },
     });
   } catch (err) {

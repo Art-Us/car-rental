@@ -44,10 +44,11 @@ export async function GET() {
   }
 
   const { qrDataUrl } = await generujQrTOTPDataUrl(konto.email_lub_login, sekret);
-  const aktualnyKodDemo =
-    process.env.NODE_ENV !== "production" || process.env.SHOW_DEMO_TOTP !== "false"
-      ? generujAktualnyKodTOTP(konto.email_lub_login, sekret)
-      : null;
+  const trybDemo =
+    process.env.NODE_ENV !== "production" || process.env.SHOW_DEMO_TOTP === "true";
+  const aktualnyKodDemo = trybDemo
+    ? generujAktualnyKodTOTP(konto.email_lub_login, sekret)
+    : null;
 
   const pozostaloSekund = 30 - (Math.floor(Date.now() / 1000) % 30);
 
@@ -75,7 +76,8 @@ export async function PUT() {
     return NextResponse.json({ error: "Brak aktywnej sesji pracownika." }, { status: 401 });
   }
 
-  const trybDemo = process.env.NODE_ENV !== "production" || process.env.SHOW_DEMO_TOTP !== "false";
+  const trybDemo =
+    process.env.NODE_ENV !== "production" || process.env.SHOW_DEMO_TOTP === "true";
   if (!trybDemo) {
     return NextResponse.json(
       { error: "Ręczne generowanie kodu demo jest wyłączone w trybie produkcyjnym." },

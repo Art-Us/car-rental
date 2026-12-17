@@ -1,6 +1,5 @@
 import React from "react";
 import { ETYKIETY_STATUSOW, type StatusSprawyKod } from "@/domain/proces4-zawiadomienia";
-import { ETYKIETY_ROL, type RolaUzytkownika } from "@/domain/wspolne/rbac";
 
 export function KategoriaBadge({
   kategoria,
@@ -60,14 +59,6 @@ export function RegulaPspecBadge({ regula }: { regula: string }) {
   return (
     <span className="inline-flex items-center rounded-md bg-neutral-900 px-2 py-0.5 font-mono text-[11px] font-medium text-neutral-100">
       {regula}
-    </span>
-  );
-}
-
-export function RolaBadge({ rola }: { rola: RolaUzytkownika }) {
-  return (
-    <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
-      {ETYKIETY_ROL[rola]}
     </span>
   );
 }

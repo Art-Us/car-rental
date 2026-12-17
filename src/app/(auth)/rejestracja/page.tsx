@@ -31,10 +31,36 @@ export default function RejestracjaPage() {
     setBlad(null);
     setLadowanie(true);
     try {
+      const payload =
+        typ === "OSOBA"
+          ? {
+              typ,
+              imie: form.imie,
+              nazwisko: form.nazwisko,
+              pesel: form.pesel,
+              nr_dokumentu: form.nr_dokumentu,
+              kraj_dokumentu: form.kraj_dokumentu,
+              nr_prawa_jazdy: form.nr_prawa_jazdy,
+              prawo_jazdy_wazne_do: form.prawo_jazdy_wazne_do,
+              email: form.email,
+              telefon: form.telefon,
+              adres_korespondencyjny: form.adres_korespondencyjny,
+              haslo: form.haslo,
+            }
+          : {
+              typ,
+              nazwa_firmy: form.nazwa_firmy,
+              nip: form.nip,
+              email: form.email,
+              telefon: form.telefon,
+              adres_korespondencyjny: form.adres_korespondencyjny,
+              haslo: form.haslo,
+            };
+
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, typ }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -43,6 +69,8 @@ export default function RejestracjaPage() {
       }
       router.push(data.redirectTo || "/panel-klienta");
       router.refresh();
+    } catch {
+      setBlad("Błąd połączenia z serwerem.");
     } finally {
       setLadowanie(false);
     }

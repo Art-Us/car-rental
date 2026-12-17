@@ -36,9 +36,12 @@ export function RezerwacjaOnlineForm({
   const dzis = new Date().toISOString().slice(0, 10);
   const zaTrzyDni = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 
-  const [idSamochodu, setIdSamochodu] = useState(
-    domyslneAutoId || auta[0]?.id_samochodu || 1,
-  );
+  const poczatkoweAutoId =
+    domyslneAutoId && auta.some((a) => a.id_samochodu === domyslneAutoId)
+      ? domyslneAutoId
+      : (auta[0]?.id_samochodu ?? 0);
+
+  const [idSamochodu, setIdSamochodu] = useState(poczatkoweAutoId);
   const [idPunktuOdbioru, setIdPunktuOdbioru] = useState(punkty[0]?.id_punktu || 1);
   const [idPunktuZwrotu, setIdPunktuZwrotu] = useState(punkty[0]?.id_punktu || 1);
   const [dataOd, setDataOd] = useState(dzis);
@@ -50,7 +53,7 @@ export function RezerwacjaOnlineForm({
   const [komunikat, setKomunikat] = useState<string | null>(null);
   const [ladowanie, setLadowanie] = useState(false);
 
-  const wybraneAuto = auta.find((a) => a.id_samochodu === idSamochodu) || auta[0];
+  const wybraneAuto = auta.find((a) => a.id_samochodu === idSamochodu) || auta[0] || null;
   const msStart = new Date(`${dataOd}T${godzinaOd}:00`).getTime();
   const msKoniec = new Date(`${dataDo}T${godzinaDo}:00`).getTime();
   const liczbaDob =
@@ -251,9 +254,15 @@ export function RezerwacjaOnlineForm({
           </div>
         )}
 
+        {auta.length === 0 && (
+          <div className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            Brak obecnie dostępnych samochodów do rezerwacji online. Spróbuj ponownie później lub skontaktuj się z punktem obsługi.
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={ladowanie}
+          disabled={ladowanie || auta.length === 0 || !wybraneAuto}
           className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-900 py-3 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50 transition cursor-pointer"
         >
           {kategoriaKlienta !== "C" && <CreditCard className="h-4 w-4" />}

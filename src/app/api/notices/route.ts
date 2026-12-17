@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { zawiadomienie, organ, rodzaj_naruszenia, samochod } from "@/db/schema";
@@ -137,6 +138,10 @@ export async function POST(request: Request) {
       },
       auth.sesja,
     );
+
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath("/panel/dashboard");
+    revalidatePath("/panel/raporty");
 
     return NextResponse.json(wynik, { status: 201 });
   } catch (err) {
