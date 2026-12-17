@@ -85,10 +85,15 @@ export default async function PanelRezerwacjePage() {
       rola={sesja.rola}
       rezerwacje={lista}
       klienci={klienciOpcje}
-      samochody={autaRows.map((a) => ({
-        id_samochodu: a.id_samochodu,
-        opis: `${a.marka} ${a.model} (${a.nr_rejestracyjny}) [${a.stan}]`,
-      }))}
+      samochody={autaRows
+        .filter(
+          (a) =>
+            a.stan !== "WYCOFANY" && a.stan !== "SERWIS" && a.stan !== "WEWNETRZNE_UZYCIE",
+        )
+        .map((a) => ({
+          id_samochodu: a.id_samochodu,
+          opis: `${a.marka} ${a.model} (${a.nr_rejestracyjny})`,
+        }))}
       punkty={punktyRows}
     />
   );

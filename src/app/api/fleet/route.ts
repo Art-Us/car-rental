@@ -122,6 +122,7 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/panel/flota");
+    revalidatePath("/panel/rezerwacje");
     revalidatePath("/");
     revalidatePath("/rezerwacja");
 

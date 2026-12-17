@@ -700,10 +700,24 @@ export async function zapiszLubSkorygujGodzineUmowy(
       )
       .limit(1);
 
-    await tx
-      .update(samochod)
-      .set({ stan: otwarteUmowyAuta[0] ? "WYNAJETY" : "DOSTEPNY" })
-      .where(eq(samochod.id_samochodu, um.r.id_samochodu));
+    const [biezaceAuto] = await tx
+      .select({ stan: samochod.stan })
+      .from(samochod)
+      .where(eq(samochod.id_samochodu, um.r.id_samochodu))
+      .limit(1);
+
+    if (otwarteUmowyAuta[0]) {
+      await tx
+        .update(samochod)
+        .set({ stan: "WYNAJETY" })
+        .where(eq(samochod.id_samochodu, um.r.id_samochodu));
+    } else if (biezaceAuto?.stan === "WYNAJETY") {
+      // Nie nadpisuj ręcznego stanu SERWIS / WYCOFANY / WEWNETRZNE_UZYCIE przy korekcie historycznej umowy
+      await tx
+        .update(samochod)
+        .set({ stan: "DOSTEPNY" })
+        .where(eq(samochod.id_samochodu, um.r.id_samochodu));
+    }
 
     if (toKorekta) {
       await tx.insert(korekta_godzin).values({

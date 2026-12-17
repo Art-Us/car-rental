@@ -84,9 +84,13 @@ export function FlotaPanelClient({
   const dzis = new Date().toISOString().slice(0, 10);
 
   const [auta, setAuta] = useState<AutoItem[]>(flota);
+  const [listaUzyc, setListaUzyc] = useState(uzycia);
   useEffect(() => {
     setAuta(flota);
   }, [flota]);
+  useEffect(() => {
+    setListaUzyc(uzycia);
+  }, [uzycia]);
 
   const [zakladka, setZakladka] = useState<"POJAZDY" | "UZYCIA">("POJAZDY");
   const [otwartyPanel, setOtwartyPanel] = useState<"NONE" | "AUTO" | "UZYCIE">("NONE");
@@ -143,10 +147,25 @@ export function FlotaPanelClient({
 
   const [zapisywanie, setZapisywanie] = useState(false);
   const [blad, setBlad] = useState<string | null>(null);
+  const [modalBlad, setModalBlad] = useState<string | null>(null);
   const [sukces, setSukces] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!edytowaneAuto && !autoNiedostepne) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setEdytowaneAuto(null);
+        setAutoNiedostepne(null);
+        setModalBlad(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [edytowaneAuto, autoNiedostepne]);
 
   function otworzEdycje(auto: AutoItem) {
     setBlad(null);
+    setModalBlad(null);
     setSukces(null);
     setEdytowaneAuto(auto);
     setEditForm({
@@ -168,6 +187,7 @@ export function FlotaPanelClient({
 
   function otworzNiedostepnosc(auto: AutoItem) {
     setBlad(null);
+    setModalBlad(null);
     setSukces(null);
     setAutoNiedostepne(auto);
     setWybranyPowodKod(POWODY_NIEDOSTEPNOSCI[0].kod);
@@ -246,7 +266,7 @@ export function FlotaPanelClient({
   async function zapiszEdycjeAuta(e: React.FormEvent) {
     e.preventDefault();
     if (!edytowaneAuto) return;
-    setBlad(null);
+    setModalBlad(null);
     setSukces(null);
     setZapisywanie(true);
     try {
@@ -273,7 +293,7 @@ export function FlotaPanelClient({
       });
       const d = await res.json();
       if (!res.ok) {
-        setBlad(d.error || "Błąd zapisu zmian samochodu.");
+        setModalBlad(d.error || "Błąd zapisu zmian samochodu.");
         return;
       }
       const punktNazwa =
@@ -321,7 +341,7 @@ export function FlotaPanelClient({
   async function zapiszNiedostepnosc(e: React.FormEvent) {
     e.preventDefault();
     if (!autoNiedostepne) return;
-    setBlad(null);
+    setModalBlad(null);
     setSukces(null);
 
     const szablon =
@@ -335,7 +355,7 @@ export function FlotaPanelClient({
           : szablon.etykieta;
 
     if (!pelnyPowod || pelnyPowod.length < 2) {
-      setBlad("Wpisz powód niedostępności samochodu.");
+      setModalBlad("Wpisz powód niedostępności samochodu.");
       return;
     }
 
@@ -351,7 +371,7 @@ export function FlotaPanelClient({
       });
       const d = await res.json();
       if (!res.ok) {
-        setBlad(d.error || "Błąd zmiany dostępności pojazdu.");
+        setModalBlad(d.error || "Błąd zmiany dostępności pojazdu.");
         return;
       }
       setAuta((prev) =>
@@ -413,20 +433,41 @@ export function FlotaPanelClient({
     e.preventDefault();
     setBlad(null);
     setSukces(null);
-    const res = await fetch("/api/internal-uses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(uzycieForm),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      setBlad(d.error || "Błąd rejestracji użycia.");
-      return;
+    setZapisywanie(true);
+    try {
+      const res = await fetch("/api/internal-uses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(uzycieForm),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        setBlad(d.error || "Błąd rejestracji użycia.");
+        return;
+      }
+      const autoWybrane = auta.find((a) => a.id_samochodu === uzycieForm.id_samochodu);
+      const pracWybrany = pracownicy.find((p) => p.id_pracownika === uzycieForm.id_pracownika);
+      setListaUzyc((prev) => [
+        {
+          id_uzycia: d.uzycie.id_uzycia,
+          samochod: autoWybrane
+            ? `${autoWybrane.marka_model} (${autoWybrane.nr_rejestracyjny})`
+            : `Pojazd #${uzycieForm.id_samochodu}`,
+          pracownik: pracWybrany ? `${pracWybrany.imie} ${pracWybrany.nazwisko}` : "Pracownik",
+          okres:
+            d.okres_tekst ||
+            `${uzycieForm.data_od} ${uzycieForm.godzina_od} — ${uzycieForm.data_do} ${uzycieForm.godzina_do}`,
+          cel: d.uzycie.cel,
+        },
+        ...prev,
+      ]);
+      setSukces(`Zarejestrowano użycie wewnętrzne #${d.uzycie.id_uzycia}.`);
+      setOtwartyPanel("NONE");
+      setZakladka("UZYCIA");
+      router.refresh();
+    } finally {
+      setZapisywanie(false);
     }
-    setSukces(`Zarejestrowano użycie wewnętrzne #${d.uzycie.id_uzycia}.`);
-    setOtwartyPanel("NONE");
-    setZakladka("UZYCIA");
-    router.refresh();
   }
 
   return (
@@ -744,9 +785,10 @@ export function FlotaPanelClient({
             </div>
             <button
               type="submit"
-              className="rounded-xl bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 cursor-pointer"
+              disabled={zapisywanie}
+              className="rounded-xl bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
             >
-              Zapisz użycie
+              {zapisywanie ? "Zapisywanie..." : "Zapisz użycie"}
             </button>
           </div>
         </form>
@@ -774,7 +816,7 @@ export function FlotaPanelClient({
               : "text-neutral-500 hover:text-neutral-900"
           }`}
         >
-          Użycia służbowe ({uzycia.length})
+          Użycia służbowe ({listaUzyc.length})
         </button>
       </div>
 
@@ -888,7 +930,7 @@ export function FlotaPanelClient({
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
-              {uzycia.map((u) => (
+              {listaUzyc.map((u) => (
                 <tr key={u.id_uzycia}>
                   <td className="px-5 py-3.5 font-medium text-neutral-900">{u.samochod}</td>
                   <td className="px-5 py-3.5 text-neutral-700">{u.pracownik}</td>
@@ -965,10 +1007,19 @@ export function FlotaPanelClient({
               </div>
             </div>
 
+            {modalBlad && (
+              <div className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs text-rose-700">
+                {modalBlad}
+              </div>
+            )}
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setAutoNiedostepne(null)}
+                onClick={() => {
+                  setAutoNiedostepne(null);
+                  setModalBlad(null);
+                }}
                 className="rounded-xl px-3.5 py-2 text-xs text-neutral-500 hover:text-neutral-900 cursor-pointer"
               >
                 Anuluj
@@ -1210,10 +1261,19 @@ export function FlotaPanelClient({
               </div>
             </div>
 
+            {modalBlad && (
+              <div className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs text-rose-700">
+                {modalBlad}
+              </div>
+            )}
+
             <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
               <button
                 type="button"
-                onClick={() => setEdytowaneAuto(null)}
+                onClick={() => {
+                  setEdytowaneAuto(null);
+                  setModalBlad(null);
+                }}
                 className="rounded-xl px-3.5 py-2 text-xs text-neutral-500 hover:text-neutral-900 cursor-pointer"
               >
                 Anuluj

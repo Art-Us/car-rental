@@ -244,6 +244,7 @@ export async function PATCH(
     });
 
     revalidatePath("/panel/flota");
+    revalidatePath("/panel/rezerwacje");
     revalidatePath("/");
     revalidatePath("/rezerwacja");
 
