@@ -62,7 +62,11 @@ export async function PUT(request: Request) {
     });
 
     revalidatePath("/panel/ustawienia");
+    revalidatePath("/panel/dashboard");
     revalidatePath("/panel/raporty");
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath("/panel/zawiadomienia/nowe");
+    revalidatePath("/rezerwacja");
     return NextResponse.json({ ok: true, konfiguracja: po });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Błąd zapisu konfiguracji.";

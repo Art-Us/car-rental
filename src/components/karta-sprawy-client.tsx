@@ -20,6 +20,7 @@ import {
 import { pobierzZdjecieSamochodu } from "@/lib/car-images";
 
 interface KartaSprawyProps {
+  progPowaznegoKmh?: number;
   dane: {
     zawiadomienie: {
       id_zawiadomienia: number;
@@ -109,7 +110,7 @@ function aktywnyKrok(status: string): number {
   return 4;
 }
 
-export function KartaSprawyClient({ dane }: KartaSprawyProps) {
+export function KartaSprawyClient({ dane, progPowaznegoKmh = 50 }: KartaSprawyProps) {
   const router = useRouter();
   const z = dane.zawiadomienie;
   const krok = aktywnyKrok(z.status);
@@ -262,7 +263,7 @@ export function KartaSprawyClient({ dane }: KartaSprawyProps) {
                   {z.przekroczenie_kmh !== null && (
                     <span
                       className={`ml-1 font-semibold ${
-                        z.przekroczenie_kmh > 50 ? "text-rose-600" : "text-neutral-900"
+                        z.przekroczenie_kmh > progPowaznegoKmh ? "text-rose-600" : "text-neutral-900"
                       }`}
                     >
                       (+{z.przekroczenie_kmh} km/h)

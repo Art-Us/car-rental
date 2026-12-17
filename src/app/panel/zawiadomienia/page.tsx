@@ -4,6 +4,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { zawiadomienie, organ, rodzaj_naruszenia, samochod, samochod_punkt } from "@/db/schema";
 import { pobierzSesje } from "@/lib/auth/session";
+import { pobierzKonfiguracjeRegul } from "@/db/repo/konfiguracja.repo";
 import { mozePrzegladacZawiadomienia } from "@/domain/wspolne/rbac";
 import { formatujDateISO, policzDniRoboczeDo, formatujCzasPolski } from "@/domain/wspolne/czas";
 import { pobierzZdjecieSamochodu } from "@/lib/car-images";
@@ -26,20 +27,23 @@ export default async function ZawiadomieniaListaPage({
   const aktywnyFiltr = sp.filtr || "WSZYSTKIE";
   const dzisISO = formatujDateISO(new Date());
 
-  const rows = await db
-    .select({
-      zaw: zawiadomienie,
-      org: organ,
-      nar: rodzaj_naruszenia,
-      sam: samochod,
-      samMeta: samochod_punkt,
-    })
-    .from(zawiadomienie)
-    .innerJoin(organ, eq(zawiadomienie.id_organu, organ.id_organu))
-    .innerJoin(rodzaj_naruszenia, eq(zawiadomienie.kod_naruszenia, rodzaj_naruszenia.kod))
-    .leftJoin(samochod, eq(zawiadomienie.id_samochodu, samochod.id_samochodu))
-    .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
-    .orderBy(desc(zawiadomienie.id_zawiadomienia));
+  const [konfig, rows] = await Promise.all([
+    pobierzKonfiguracjeRegul(),
+    db
+      .select({
+        zaw: zawiadomienie,
+        org: organ,
+        nar: rodzaj_naruszenia,
+        sam: samochod,
+        samMeta: samochod_punkt,
+      })
+      .from(zawiadomienie)
+      .innerJoin(organ, eq(zawiadomienie.id_organu, organ.id_organu))
+      .innerJoin(rodzaj_naruszenia, eq(zawiadomienie.kod_naruszenia, rodzaj_naruszenia.kod))
+      .leftJoin(samochod, eq(zawiadomienie.id_samochodu, samochod.id_samochodu))
+      .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
+      .orderBy(desc(zawiadomienie.id_zawiadomienia)),
+  ]);
 
   const filtrowane = rows.filter((r) => {
     if (aktywnyFiltr === "OTWARTE") {
@@ -136,7 +140,7 @@ export default async function ZawiadomieniaListaPage({
             const przedWysylka = ["ZAREJESTROWANA", "DO_WYJASNIENIA", "PRZYPISANA"].includes(
               zaw.status,
             );
-            const pilne = przedWysylka && dniRob <= 3;
+            const pilne = przedWysylka && dniRob <= konfig.alert_terminu_dni_robocze;
 
             return (
               <Link
@@ -163,7 +167,8 @@ export default async function ZawiadomieniaListaPage({
                         {zaw.sygnatura_organu}
                       </span>
                       <StatusSprawyBadge status={zaw.status} />
-                      {zaw.przekroczenie_kmh !== null && zaw.przekroczenie_kmh > 50 && (
+                      {zaw.przekroczenie_kmh !== null &&
+                        zaw.przekroczenie_kmh > konfig.prog_powaznego_przekroczenia_kmh && (
                         <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
                           +{zaw.przekroczenie_kmh} km/h
                         </span>

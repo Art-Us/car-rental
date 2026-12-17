@@ -27,10 +27,14 @@ export function ZawiadomienieSplitScreen({
   organy,
   leasingodawcy,
   naruszenia,
+  domyslneDniOdpowiedzi = 7,
+  buforMinuty = 30,
 }: {
   organy: Array<{ id_organu: number; nazwa: string; typ: string }>;
   leasingodawcy: Array<{ id_leasingodawcy: number; nazwa: string }>;
   naruszenia: Array<{ kod: string; nazwa: string; powazne: boolean }>;
+  domyslneDniOdpowiedzi?: number;
+  buforMinuty?: number;
 }) {
   const router = useRouter();
   const dzis = new Date().toISOString().slice(0, 10);
@@ -185,7 +189,7 @@ export function ZawiadomienieSplitScreen({
             onClick={zastosujScenariuszBBufor}
             className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
           >
-            Demo: Bufor &lt; 30 min
+            Demo: Bufor &lt; {buforMinuty} min
           </button>
         </div>
       </div>
@@ -337,13 +341,14 @@ export function ZawiadomienieSplitScreen({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-neutral-700 mb-1">
-                    Liczba dni z pisma <span className="text-neutral-400">(domyślnie 7)</span>
+                    Liczba dni z pisma{" "}
+                    <span className="text-neutral-400">(domyślnie {domyslneDniOdpowiedzi})</span>
                   </label>
                   <input
                     type="number"
                     min={1}
                     max={180}
-                    placeholder="7 dni"
+                    placeholder={`${domyslneDniOdpowiedzi} dni`}
                     value={form.dni_z_pisma}
                     onChange={(e) => setForm({ ...form, dni_z_pisma: e.target.value })}
                     className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-xs"
