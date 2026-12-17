@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KategoriaBadge } from "./badges";
 import type { RolaUzytkownika } from "@/domain/wspolne/rbac";
 import { Check, X, FileSignature, Plus, ShieldAlert, CreditCard } from "lucide-react";
 
@@ -52,7 +51,6 @@ export function RezerwacjePanelClient({
   const [nowaRezDoOplaty, setNowaRezDoOplaty] = useState<number | null>(null);
   const [ladowanie, setLadowanie] = useState(false);
 
-  const wybranyKlient = klienci.find((k) => k.id_klienta === idKlienta);
   const mozeTworzyc = rola === "PRACOWNIK_PUNKTU" || rola === "KIEROWNIK";
   const jestKierownikiem = rola === "KIEROWNIK";
 
@@ -211,10 +209,7 @@ export function RezerwacjePanelClient({
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-neutral-200/80 bg-white p-4"
             >
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-neutral-900">{r.klient_nazwa}</span>
-                  <KategoriaBadge kategoria="C" />
-                </div>
+                <div className="text-sm font-semibold text-neutral-900">{r.klient_nazwa}</div>
                 <div className="text-xs text-neutral-500 mt-0.5">
                   {r.samochod_opis} · {r.okres_tekst}
                 </div>
@@ -252,7 +247,6 @@ export function RezerwacjePanelClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-neutral-900">Nowa rezerwacja w punkcie</h2>
-            {wybranyKlient && <KategoriaBadge kategoria={wybranyKlient.kategoria} pokazOpis />}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <select
@@ -262,7 +256,7 @@ export function RezerwacjePanelClient({
             >
               {klienci.map((k) => (
                 <option key={k.id_klienta} value={k.id_klienta}>
-                  {k.nazwa} [Kat. {k.kategoria}]
+                  {k.nazwa}
                 </option>
               ))}
             </select>
@@ -352,9 +346,6 @@ export function RezerwacjePanelClient({
               <tr key={r.id_rezerwacji} className="hover:bg-neutral-50/50">
                 <td className="px-5 py-3.5">
                   <div className="font-medium text-neutral-900">{r.klient_nazwa}</div>
-                  <div className="mt-1">
-                    <KategoriaBadge kategoria={r.kategoria_klienta} />
-                  </div>
                 </td>
                 <td className="px-5 py-3.5">
                   <div className="text-neutral-800">{r.samochod_opis}</div>
