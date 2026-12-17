@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { cennik } from "@/db/schema";
@@ -52,6 +53,10 @@ export async function POST(request: Request) {
       rekord_id: nowy.id_cennika,
       po: nowy,
     });
+
+    revalidatePath("/panel/ustawienia");
+    revalidatePath("/");
+    revalidatePath("/rezerwacja");
 
     return NextResponse.json({ cennik: nowy }, { status: 201 });
   } catch (err) {

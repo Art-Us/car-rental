@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import {
@@ -60,6 +61,8 @@ export async function PUT(request: Request) {
       po,
     });
 
+    revalidatePath("/panel/ustawienia");
+    revalidatePath("/panel/raporty");
     return NextResponse.json({ ok: true, konfiguracja: po });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Błąd zapisu konfiguracji.";

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { pracownik, konto_autoryzacja } from "@/db/schema";
@@ -75,7 +76,11 @@ export async function POST(request: Request) {
       po: { login: loginNorm, rola: d.rola },
     });
 
-    return NextResponse.json({ pracownik: nowy, totp_sekret: sekret }, { status: 201 });
+    revalidatePath("/panel/ustawienia");
+    return NextResponse.json(
+      { pracownik: { ...nowy, aktywne: true }, totp_sekret: sekret },
+      { status: 201 },
+    );
   } catch (err) {
     const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd tworzenia konta pracownika.");
     return NextResponse.json({ error: komunikat }, { status });
