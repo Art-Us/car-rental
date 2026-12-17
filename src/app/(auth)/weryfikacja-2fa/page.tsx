@@ -11,6 +11,7 @@ interface Setup2FA {
   qrDataUrl: string;
   sekret: string;
   aktualnyKodDemo: string | null;
+  pozostaloSekund?: number;
 }
 
 export default function Weryfikacja2FAPage() {
@@ -20,20 +21,80 @@ export default function Weryfikacja2FAPage() {
   const [kod, setKod] = useState("");
   const [blad, setBlad] = useState<string | null>(null);
   const [ladowanie, setLadowanie] = useState(false);
+  const [odswiezanie, setOdswiezanie] = useState(false);
+  const [pozostaloSekund, setPozostaloSekund] = useState<number>(30);
 
   async function zaladujSetup() {
-    const res = await fetch("/api/auth/verify-2fa");
-    if (!res.ok) {
-      router.push("/logowanie");
-      return;
+    setOdswiezanie(true);
+    setBlad(null);
+    try {
+      const res = await fetch(`/api/auth/verify-2fa?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        router.push("/logowanie");
+        return;
+      }
+      const data: Setup2FA = await res.json();
+      setSetup(data);
+      setPozostaloSekund(
+        typeof data.pozostaloSekund === "number"
+          ? data.pozostaloSekund
+          : 30 - (Math.floor(Date.now() / 1000) % 30),
+      );
+    } finally {
+      setOdswiezanie(false);
     }
-    setSetup(await res.json());
+  }
+
+  async function wygenerujNowyKod() {
+    setOdswiezanie(true);
+    setBlad(null);
+    try {
+      const poprzedniKod = setup?.aktualnyKodDemo ?? null;
+      const res = await fetch("/api/auth/verify-2fa", {
+        method: "PUT",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        if (res.status === 401) router.push("/logowanie");
+        return;
+      }
+      const data: Setup2FA = await res.json();
+      setSetup(data);
+      setPozostaloSekund(
+        typeof data.pozostaloSekund === "number"
+          ? data.pozostaloSekund
+          : 30 - (Math.floor(Date.now() / 1000) % 30),
+      );
+      if (poprzedniKod && kod === poprzedniKod && data.aktualnyKodDemo) {
+        setKod(data.aktualnyKodDemo);
+      }
+    } finally {
+      setOdswiezanie(false);
+    }
   }
 
   useEffect(() => {
     zaladujSetup();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!setup?.aktualnyKodDemo) return;
+    let ostatniSlot = Math.floor(Date.now() / 30000);
+    const timer = setInterval(() => {
+      const teraz = Date.now();
+      const slot = Math.floor(teraz / 30000);
+      setPozostaloSekund(30 - (Math.floor(teraz / 1000) % 30));
+      if (slot !== ostatniSlot) {
+        ostatniSlot = slot;
+        void zaladujSetup();
+      }
+    }, 500);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setup?.aktualnyKodDemo]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,28 +147,35 @@ export default function Weryfikacja2FAPage() {
           />
 
           {setup?.aktualnyKodDemo && (
-            <div className="flex items-center justify-between rounded-xl bg-neutral-50 border border-neutral-200/70 px-3.5 py-2.5 text-xs">
-              <div>
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-neutral-50 border border-neutral-200/70 px-3.5 py-2.5 text-xs">
+              <div className="min-w-0">
                 <span className="text-neutral-500">Kod TOTP (demo): </span>
                 <strong className="font-mono text-neutral-900 tracking-wider">
                   {setup.aktualnyKodDemo}
                 </strong>
+                <span className="ml-1.5 font-mono text-[11px] text-neutral-400 tabular-nums">
+                  ({pozostaloSekund}s)
+                </span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setKod(setup.aktualnyKodDemo || "")}
+                  onClick={() => {
+                    setBlad(null);
+                    setKod(setup.aktualnyKodDemo || "");
+                  }}
                   className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-700 cursor-pointer"
                 >
                   Użyj
                 </button>
                 <button
                   type="button"
-                  onClick={zaladujSetup}
-                  title="Odśwież"
-                  className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-200/70 cursor-pointer"
+                  disabled={odswiezanie}
+                  onClick={() => void wygenerujNowyKod()}
+                  title="Wygeneruj nowy kod TOTP"
+                  className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-200/70 disabled:opacity-50 cursor-pointer"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className={`h-3.5 w-3.5 ${odswiezanie ? "animate-spin" : ""}`} />
                 </button>
               </div>
             </div>

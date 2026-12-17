@@ -19,39 +19,47 @@ interface KlientRow {
   powazne_naruszenie?: boolean;
 }
 
+const PUSTY_FORM = {
+  imie: "",
+  nazwisko: "",
+  pesel: "",
+  nr_dokumentu: "",
+  kraj_dokumentu: "PL",
+  nr_prawa_jazdy: "",
+  prawo_jazdy_wazne_do: "2032-12-31",
+  nazwa_firmy: "",
+  nip: "",
+  email: "",
+  telefon: "",
+  adres_korespondencyjny: "",
+};
+
 export function KlienciPanelClient({
   rola,
   widziSzczegoly,
   klienci,
+  oknoRyzykaMiesiace = 12,
+  mnoznikKaucjiB = 1.5,
 }: {
   rola: RolaUzytkownika;
   widziSzczegoly: boolean;
   klienci: KlientRow[];
+  oknoRyzykaMiesiace?: number;
+  mnoznikKaucjiB?: number;
 }) {
   const router = useRouter();
   const mozeDodawac = rola === "PRACOWNIK_PUNKTU" || rola === "KIEROWNIK";
   const [pokazForm, setPokazForm] = useState(false);
   const [typ, setTyp] = useState<"OSOBA" | "FIRMA">("OSOBA");
-  const [form, setForm] = useState({
-    imie: "",
-    nazwisko: "",
-    pesel: "",
-    nr_dokumentu: "",
-    kraj_dokumentu: "PL",
-    nr_prawa_jazdy: "",
-    prawo_jazdy_wazne_do: "2032-12-31",
-    nazwa_firmy: "",
-    nip: "",
-    email: "",
-    telefon: "",
-    adres_korespondencyjny: "",
-  });
+  const [form, setForm] = useState(PUSTY_FORM);
   const [blad, setBlad] = useState<string | null>(null);
+  const [komunikat, setKomunikat] = useState<string | null>(null);
   const [ladowanie, setLadowanie] = useState(false);
 
   async function dodajKlienta(e: React.FormEvent) {
     e.preventDefault();
     setBlad(null);
+    setKomunikat(null);
     setLadowanie(true);
     try {
       const res = await fetch("/api/clients", {
@@ -64,7 +72,14 @@ export function KlienciPanelClient({
         setBlad(d.error || "Błąd dodawania klienta.");
         return;
       }
+      const dodanyEmail = form.email.trim().toLowerCase();
+      setForm(PUSTY_FORM);
       setPokazForm(false);
+      setKomunikat(
+        d.uzyto_hasla_startowego
+          ? `Dodano klienta (${dodanyEmail}). Tymczasowe hasło do Panelu Klienta: Haslo123!`
+          : `Dodano klienta (${dodanyEmail}).`,
+      );
       router.refresh();
     } finally {
       setLadowanie(false);
@@ -92,6 +107,12 @@ export function KlienciPanelClient({
           </button>
         )}
       </div>
+
+      {komunikat && (
+        <div className="rounded-xl bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          {komunikat}
+        </div>
+      )}
 
       {!widziSzczegoly && (
         <div className="flex items-center gap-2.5 rounded-xl bg-neutral-100/80 px-4 py-3 text-xs text-neutral-600">
@@ -246,7 +267,9 @@ export function KlienciPanelClient({
               <th className="px-5 py-3 font-medium">Identyfikacja</th>
               <th className="px-5 py-3 font-medium">Kontakt</th>
               <th className="px-5 py-3 font-medium">Kategoria</th>
-              {widziSzczegoly && <th className="px-5 py-3 font-medium">Sprawy (12 mies.)</th>}
+              {widziSzczegoly && (
+                <th className="px-5 py-3 font-medium">Sprawy ({oknoRyzykaMiesiace} mies.)</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -266,7 +289,11 @@ export function KlienciPanelClient({
                   <div className="text-[11px] text-neutral-400">{k.telefon}</div>
                 </td>
                 <td className="px-5 py-3.5">
-                  <KategoriaBadge kategoria={k.kategoria} pokazOpis />
+                  <KategoriaBadge
+                    kategoria={k.kategoria}
+                    pokazOpis
+                    mnoznikKaucjiB={mnoznikKaucjiB}
+                  />
                 </td>
                 {widziSzczegoly && (
                   <td className="px-5 py-3.5 text-neutral-600">

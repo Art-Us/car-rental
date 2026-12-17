@@ -3,14 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KategoriaBadge } from "./badges";
 import type { RolaUzytkownika } from "@/domain/wspolne/rbac";
 import { Check, X, FileSignature, Plus, ShieldAlert, CreditCard } from "lucide-react";
 
 interface RezItem {
   id_rezerwacji: number;
   klient_nazwa: string;
-  kategoria_klienta: string;
   samochod_opis: string;
   okres_tekst: string;
   punkt_odbioru: string;
@@ -31,7 +29,7 @@ export function RezerwacjePanelClient({
 }: {
   rola: RolaUzytkownika;
   rezerwacje: RezItem[];
-  klienci: Array<{ id_klienta: number; nazwa: string; kategoria: string }>;
+  klienci: Array<{ id_klienta: number; nazwa: string }>;
   samochody: Array<{ id_samochodu: number; opis: string }>;
   punkty: Array<{ id_punktu: number; nazwa: string }>;
 }) {
@@ -51,8 +49,13 @@ export function RezerwacjePanelClient({
   const [komunikat, setKomunikat] = useState<string | null>(null);
   const [nowaRezDoOplaty, setNowaRezDoOplaty] = useState<number | null>(null);
   const [ladowanie, setLadowanie] = useState(false);
+  const [aktywnaDecyzja, setAktywnaDecyzja] = useState<{
+    idRez: number;
+    decyzja: "ZATWIERDZ" | "ODRZUC";
+    uzasadnienie: string;
+  } | null>(null);
+  const [potwierdzAnulowanieId, setPotwierdzAnulowanieId] = useState<number | null>(null);
 
-  const wybranyKlient = klienci.find((k) => k.id_klienta === idKlienta);
   const mozeTworzyc = rola === "PRACOWNIK_PUNKTU" || rola === "KIEROWNIK";
   const jestKierownikiem = rola === "KIEROWNIK";
 
@@ -100,60 +103,97 @@ export function RezerwacjePanelClient({
     }
   }
 
-  async function decyzjaKierownika(idRez: number, decyzja: "ZATWIERDZ" | "ODRZUC") {
-    const uzasadnienie =
-      window.prompt(
-        decyzja === "ZATWIERDZ" ? "Uzasadnienie zgody:" : "Powód odmowy:",
+  function otworzDecyzje(idRez: number, decyzja: "ZATWIERDZ" | "ODRZUC") {
+    setBlad(null);
+    setAktywnaDecyzja({
+      idRez,
+      decyzja,
+      uzasadnienie:
         decyzja === "ZATWIERDZ"
           ? "Pozytywna weryfikacja kierownika."
           : "Odmowa najmu na podstawie oceny ryzyka.",
-      ) || "";
-    if (!uzasadnienie) return;
-
-    const res = await fetch(`/api/reservations/${idRez}/decision`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ decyzja, uzasadnienie }),
     });
-    if (!res.ok) {
-      const d = await res.json();
-      alert(d.error || "Błąd zapisu decyzji.");
+  }
+
+  async function zapiszDecyzjeKierownika(e: React.FormEvent) {
+    e.preventDefault();
+    if (!aktywnaDecyzja) return;
+    if (!aktywnaDecyzja.uzasadnienie.trim()) {
+      setBlad("Podaj uzasadnienie decyzji.");
       return;
     }
-    router.refresh();
+    setBlad(null);
+    setKomunikat(null);
+    setLadowanie(true);
+    try {
+      const res = await fetch(`/api/reservations/${aktywnaDecyzja.idRez}/decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          decyzja: aktywnaDecyzja.decyzja,
+          uzasadnienie: aktywnaDecyzja.uzasadnienie.trim(),
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBlad(d.error || "Błąd zapisu decyzji.");
+        return;
+      }
+      setKomunikat(
+        aktywnaDecyzja.decyzja === "ZATWIERDZ"
+          ? `Zatwierdzono rezerwację #${aktywnaDecyzja.idRez}. Udostępniono płatność online.`
+          : `Odrzucono rezerwację #${aktywnaDecyzja.idRez}.`,
+      );
+      setAktywnaDecyzja(null);
+      router.refresh();
+    } finally {
+      setLadowanie(false);
+    }
   }
 
   async function zawrzyjUmowe(idRez: number) {
-    const res = await fetch("/api/contracts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id_rezerwacji: idRez }),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      alert(d.error || "Błąd zawierania umowy.");
-      return;
+    setBlad(null);
+    setKomunikat(null);
+    setLadowanie(true);
+    try {
+      const res = await fetch("/api/contracts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_rezerwacji: idRez }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBlad(d.error || "Błąd zawierania umowy.");
+        return;
+      }
+      setNowaRezDoOplaty(null);
+      setKomunikat(`Zawarto umowę ${d.umowa.nr_umowy}.`);
+      router.refresh();
+    } finally {
+      setLadowanie(false);
     }
-    setNowaRezDoOplaty(null);
-    setKomunikat(`Zawarto umowę ${d.umowa.nr_umowy}.`);
-    router.refresh();
   }
 
   async function anulujRezerwacje(idRez: number) {
-    if (!window.confirm("Anulować tę nieopłaconą rezerwację i zwolnić termin pojazdu?")) {
-      return;
+    setBlad(null);
+    setKomunikat(null);
+    setLadowanie(true);
+    try {
+      const res = await fetch(`/api/reservations/${idRez}/cancel`, {
+        method: "POST",
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBlad(d.error || "Błąd anulowania rezerwacji.");
+        return;
+      }
+      setPotwierdzAnulowanieId(null);
+      setNowaRezDoOplaty(null);
+      setKomunikat(`Rezerwacja #${idRez} została anulowana.`);
+      router.refresh();
+    } finally {
+      setLadowanie(false);
     }
-    const res = await fetch(`/api/reservations/${idRez}/cancel`, {
-      method: "POST",
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      alert(d.error || "Błąd anulowania rezerwacji.");
-      return;
-    }
-    setNowaRezDoOplaty(null);
-    setKomunikat(`Rezerwacja #${idRez} została anulowana.`);
-    router.refresh();
   }
 
   const oczekujaceC = rezerwacje.filter((r) => r.status_rezerwacji === "OCZEKUJE_ZGODY");
@@ -166,7 +206,7 @@ export function RezerwacjePanelClient({
             Rezerwacje
           </h1>
           <p className="mt-0.5 text-sm text-neutral-500">
-            Rezerwacje online i z punktu oraz decyzje dla klientów kategorii C.
+            Rezerwacje online i z punktu oraz wnioski wymagające akceptacji kierownika.
           </p>
         </div>
 
@@ -208,36 +248,78 @@ export function RezerwacjePanelClient({
           {oczekujaceC.map((r) => (
             <div
               key={r.id_rezerwacji}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-neutral-200/80 bg-white p-4"
+              className="rounded-xl border border-neutral-200/80 bg-white p-4 space-y-3"
             >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-neutral-900">{r.klient_nazwa}</span>
-                  <KategoriaBadge kategoria="C" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-neutral-900">{r.klient_nazwa}</div>
+                  <div className="text-xs text-neutral-500 mt-0.5">
+                    {r.samochod_opis} · {r.okres_tekst}
+                  </div>
                 </div>
-                <div className="text-xs text-neutral-500 mt-0.5">
-                  {r.samochod_opis} · {r.okres_tekst}
-                </div>
+                {jestKierownikiem ? (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={ladowanie}
+                      onClick={() => otworzDecyzje(r.id_rezerwacji, "ZATWIERDZ")}
+                      className="inline-flex items-center gap-1 rounded-xl bg-neutral-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Check className="h-3.5 w-3.5" /> Zatwierdź
+                    </button>
+                    <button
+                      type="button"
+                      disabled={ladowanie}
+                      onClick={() => otworzDecyzje(r.id_rezerwacji, "ODRZUC")}
+                      className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" /> Odrzuć
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs text-neutral-400">Oczekuje na kierownika</span>
+                )}
               </div>
-              {jestKierownikiem ? (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => decyzjaKierownika(r.id_rezerwacji, "ZATWIERDZ")}
-                    className="inline-flex items-center gap-1 rounded-xl bg-neutral-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 cursor-pointer"
-                  >
-                    <Check className="h-3.5 w-3.5" /> Zatwierdź
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => decyzjaKierownika(r.id_rezerwacji, "ODRZUC")}
-                    className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" /> Odrzuć
-                  </button>
-                </div>
-              ) : (
-                <span className="text-xs text-neutral-400">Oczekuje na kierownika</span>
+              {aktywnaDecyzja?.idRez === r.id_rezerwacji && (
+                <form
+                  onSubmit={zapiszDecyzjeKierownika}
+                  className="border-t border-neutral-100 pt-3 flex flex-col sm:flex-row gap-2"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={aktywnaDecyzja.uzasadnienie}
+                    onChange={(e) =>
+                      setAktywnaDecyzja((prev) =>
+                        prev ? { ...prev, uzasadnienie: e.target.value } : null,
+                      )
+                    }
+                    placeholder={
+                      aktywnaDecyzja.decyzja === "ZATWIERDZ"
+                        ? "Uzasadnienie zgody..."
+                        : "Powód odmowy..."
+                    }
+                    className="flex-1 rounded-xl border border-neutral-200 px-3 py-1.5 text-xs"
+                  />
+                  <div className="flex gap-1.5 shrink-0">
+                    <button
+                      type="submit"
+                      disabled={ladowanie}
+                      className="rounded-xl bg-neutral-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+                    >
+                      {aktywnaDecyzja.decyzja === "ZATWIERDZ"
+                        ? "Potwierdź zgodę"
+                        : "Potwierdź odmowę"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAktywnaDecyzja(null)}
+                      className="rounded-xl px-2.5 py-1.5 text-xs text-neutral-500 hover:text-neutral-900 cursor-pointer"
+                    >
+                      Anuluj
+                    </button>
+                  </div>
+                </form>
               )}
             </div>
           ))}
@@ -252,7 +334,6 @@ export function RezerwacjePanelClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-neutral-900">Nowa rezerwacja w punkcie</h2>
-            {wybranyKlient && <KategoriaBadge kategoria={wybranyKlient.kategoria} pokazOpis />}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <select
@@ -262,7 +343,7 @@ export function RezerwacjePanelClient({
             >
               {klienci.map((k) => (
                 <option key={k.id_klienta} value={k.id_klienta}>
-                  {k.nazwa} [Kat. {k.kategoria}]
+                  {k.nazwa}
                 </option>
               ))}
             </select>
@@ -352,9 +433,6 @@ export function RezerwacjePanelClient({
               <tr key={r.id_rezerwacji} className="hover:bg-neutral-50/50">
                 <td className="px-5 py-3.5">
                   <div className="font-medium text-neutral-900">{r.klient_nazwa}</div>
-                  <div className="mt-1">
-                    <KategoriaBadge kategoria={r.kategoria_klienta} />
-                  </div>
                 </td>
                 <td className="px-5 py-3.5">
                   <div className="text-neutral-800">{r.samochod_opis}</div>
@@ -417,13 +495,34 @@ export function RezerwacjePanelClient({
                       >
                         <CreditCard className="h-3.5 w-3.5" /> Opłać
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => anulujRezerwacje(r.id_rezerwacji)}
-                        className="rounded-xl border border-neutral-200 px-2.5 py-1.5 text-[11px] font-medium text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 cursor-pointer"
-                      >
-                        Anuluj
-                      </button>
+                      {potwierdzAnulowanieId === r.id_rezerwacji ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px]">
+                          <button
+                            type="button"
+                            disabled={ladowanie}
+                            onClick={() => anulujRezerwacje(r.id_rezerwacji)}
+                            className="font-medium text-rose-700 hover:text-rose-800 cursor-pointer"
+                          >
+                            Potwierdź
+                          </button>
+                          <span className="text-neutral-300">·</span>
+                          <button
+                            type="button"
+                            onClick={() => setPotwierdzAnulowanieId(null)}
+                            className="text-neutral-500 hover:text-neutral-900 cursor-pointer"
+                          >
+                            Nie
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPotwierdzAnulowanieId(r.id_rezerwacji)}
+                          className="rounded-xl border border-neutral-200 px-2.5 py-1.5 text-[11px] font-medium text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 cursor-pointer"
+                        >
+                          Anuluj
+                        </button>
+                      )}
                     </div>
                   )}
                   {mozeTworzyc &&

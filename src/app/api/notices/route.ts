@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { zawiadomienie, organ, rodzaj_naruszenia, samochod } from "@/db/schema";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
   try {
     const contentType = request.headers.get("content-type") || "";
     let payload: Record<string, unknown> = {};
-    let sciezkaSkanu = "demo-fotoradar-gitd.svg";
+    let sciezkaSkanu = "demo-fotoradar-gitd.png";
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -137,6 +138,10 @@ export async function POST(request: Request) {
       },
       auth.sesja,
     );
+
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath("/panel/dashboard");
+    revalidatePath("/panel/raporty");
 
     return NextResponse.json(wynik, { status: 201 });
   } catch (err) {

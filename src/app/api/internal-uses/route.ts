@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { dodajWewnetrzneUzycie } from "@/db/repo/najem.repo";
-import { parsujCzasPolski } from "@/domain/wspolne/czas";
+import { parsujCzasPolski, formatujCzasPolski } from "@/domain/wspolne/czas";
 import { przyjaznyBladSerwera } from "@/lib/http";
 
 const uzycieSchema = z.object({
@@ -46,7 +47,15 @@ export async function POST(request: Request) {
       auth.sesja,
     );
 
-    return NextResponse.json({ uzycie: nowe }, { status: 201 });
+    revalidatePath("/panel/flota");
+
+    return NextResponse.json(
+      {
+        uzycie: nowe,
+        okres_tekst: `${formatujCzasPolski(od)} — ${formatujCzasPolski(doDaty)}`,
+      },
+      { status: 201 },
+    );
   } catch (err) {
     const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd dodawania wewnętrznego użycia.");
     return NextResponse.json({ error: komunikat }, { status });

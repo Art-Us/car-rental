@@ -1,5 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import { pobierzSesje } from "@/lib/auth/session";
+import { pobierzKonfiguracjeRegul } from "@/db/repo/konfiguracja.repo";
 import { mozePrzegladacZawiadomienia } from "@/domain/wspolne/rbac";
 import {
   pobierzSzczegolySprawy,
@@ -24,7 +25,10 @@ export default async function KartaSprawyPage({
   const idNum = Number(id);
   if (!Number.isInteger(idNum) || idNum <= 0) notFound();
 
-  const szczegoly = await pobierzSzczegolySprawy(idNum);
+  const [szczegoly, konfig] = await Promise.all([
+    pobierzSzczegolySprawy(idNum),
+    pobierzKonfiguracjeRegul(),
+  ]);
   if (!szczegoly) notFound();
 
   let biezacaKatKlienta = null;
@@ -126,5 +130,11 @@ export default async function KartaSprawyPage({
     })),
   };
 
-  return <KartaSprawyClient dane={daneSerializowane} />;
+  return (
+    <KartaSprawyClient
+      dane={daneSerializowane}
+      progPowaznegoKmh={konfig.prog_powaznego_przekroczenia_kmh}
+      mnoznikKaucjiB={konfig.mnoznik_kaucji_b}
+    />
+  );
 }

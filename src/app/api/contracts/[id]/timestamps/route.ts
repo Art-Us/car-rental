@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { zapiszLubSkorygujGodzineUmowy } from "@/db/repo/najem.repo";
 import { parsujCzasPolski } from "@/domain/wspolne/czas";
@@ -36,6 +37,11 @@ export async function POST(
       body.powod ? String(body.powod) : null,
       auth.sesja,
     );
+
+    revalidatePath("/panel/umowy");
+    revalidatePath("/panel/flota");
+    revalidatePath("/panel-klienta");
+    revalidatePath("/");
 
     return NextResponse.json({ ok: true });
   } catch (err) {

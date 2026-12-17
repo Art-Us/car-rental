@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Car, ArrowRight, MapPin, ShieldCheck, Clock } from "lucide-react";
+import { db } from "@/db";
+import { punkt_obslugi } from "@/db/schema";
 import { pobierzFloteZPunktami, pobierzAktywnyCennik } from "@/db/repo/najem.repo";
 import { pobierzSesje } from "@/lib/auth/session";
 import { formatujDateISO } from "@/domain/wspolne/czas";
@@ -10,11 +12,17 @@ import { LogoutButton } from "@/components/logout-button";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [flota, aktCennik, sesja] = await Promise.all([
+  const [flota, punkty, aktCennik, sesja] = await Promise.all([
     pobierzFloteZPunktami(),
+    db.select().from(punkt_obslugi).orderBy(punkt_obslugi.id_punktu),
     pobierzAktywnyCennik(formatujDateISO(new Date())).catch(() => null),
     pobierzSesje(),
   ]);
+
+  const etykietaPunktow =
+    punkty.length > 0
+      ? punkty.map((p) => p.nazwa.replace("Lotnisko Rzeszów-", "Lotnisko ")).join(" · ")
+      : "Rzeszów";
 
   const stawka = aktCennik ? Number(aktCennik.stawka_doby) : 189;
   const kaucja = aktCennik ? Number(aktCennik.kaucja_podstawowa) : 1200;
@@ -27,12 +35,12 @@ export default async function HomePage() {
       marka: sam.marka,
       model: sam.model,
       stan: sam.stan,
-      punkt: pkt?.nazwa || "Centrum Rzeszowa",
+      punkt: pkt?.nazwa || punkty[0]?.nazwa || "Centrum Rzeszowa",
       rok: meta?.rok_produkcji || 2025,
       skrzynia: meta?.skrzynia || "Automatyczna",
       paliwo: meta?.paliwo || "Benzyna",
       klasa: meta?.klasa_pojazdu || "Kompakt",
-      zdjecie: pobierzZdjecieSamochodu(sam.marka, sam.model),
+      zdjecie: pobierzZdjecieSamochodu(sam.marka, sam.model, meta?.zdjecie_url),
       stawkaDoby: stawka,
     }));
 
@@ -86,7 +94,7 @@ export default async function HomePage() {
             <div className="lg:col-span-5 space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-600">
                 <MapPin className="h-3.5 w-3.5 text-neutral-900" />
-                Centrum Rzeszowa · Lotnisko Jasionka
+                {etykietaPunktow}
               </div>
 
               <h1 className="text-4xl font-semibold tracking-tight text-neutral-900 sm:text-5xl leading-[1.08]">
@@ -147,7 +155,7 @@ export default async function HomePage() {
       </main>
 
       <footer className="border-t border-neutral-200/70 bg-white py-8 text-center text-xs text-neutral-400">
-        Rzeszów Rent · Centrum Rzeszowa &amp; Lotnisko Rzeszów-Jasionka
+        Rzeszów Rent · {etykietaPunktow}
       </footer>
     </div>
   );

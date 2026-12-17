@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { cennik } from "@/db/schema";
@@ -35,10 +37,30 @@ export async function POST(request: Request) {
     }
 
     const d = parsed.data;
+    const nowyZakres = `[${d.od},${d.do}]`;
+
+    const [kolizja] = await db
+      .select({
+        id_cennika: cennik.id_cennika,
+        okres_obowiazywania: cennik.okres_obowiazywania,
+      })
+      .from(cennik)
+      .where(sql`${cennik.okres_obowiazywania} && ${nowyZakres}::daterange`)
+      .limit(1);
+
+    if (kolizja) {
+      return NextResponse.json(
+        {
+          error: `Okres ${d.od} — ${d.do} nakłada się na istniejący cennik #${kolizja.id_cennika} (${kolizja.okres_obowiazywania}). Okresy cenników nie mogą na siebie zachodzić.`,
+        },
+        { status: 409 },
+      );
+    }
+
     const [nowy] = await db
       .insert(cennik)
       .values({
-        okres_obowiazywania: `[${d.od},${d.do}]`,
+        okres_obowiazywania: nowyZakres,
         stawka_doby: d.stawka_doby.toFixed(2),
         kaucja_podstawowa: d.kaucja_podstawowa.toFixed(2),
         oplata_administracyjna: d.oplata_administracyjna.toFixed(2),
@@ -52,6 +74,10 @@ export async function POST(request: Request) {
       rekord_id: nowy.id_cennika,
       po: nowy,
     });
+
+    revalidatePath("/panel/ustawienia");
+    revalidatePath("/");
+    revalidatePath("/rezerwacja");
 
     return NextResponse.json({ cennik: nowy }, { status: 201 });
   } catch (err) {

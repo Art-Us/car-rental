@@ -113,14 +113,15 @@ export function UmowyPanelClient({
 
   async function przypiszKierowce(idUmowy: number) {
     if (!wybranaOsobaId) return;
+    setBlad(null);
     const res = await fetch(`/api/contracts/${idUmowy}/drivers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id_osoby: wybranaOsobaId }),
     });
     if (!res.ok) {
-      const d = await res.json();
-      alert(d.error || "Błąd dodawania kierowcy.");
+      const d = await res.json().catch(() => ({}));
+      setBlad(d.error || "Błąd dodawania kierowcy.");
       return;
     }
     setDodajKierowceUmowaId(null);
@@ -128,9 +129,15 @@ export function UmowyPanelClient({
   }
 
   async function usunKierowce(idUmowy: number, idOsoby: number) {
-    await fetch(`/api/contracts/${idUmowy}/drivers?id_osoby=${idOsoby}`, {
+    setBlad(null);
+    const res = await fetch(`/api/contracts/${idUmowy}/drivers?id_osoby=${idOsoby}`, {
       method: "DELETE",
     });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setBlad(d.error || "Błąd usuwania kierowcy.");
+      return;
+    }
     router.refresh();
   }
 
@@ -207,7 +214,13 @@ export function UmowyPanelClient({
       )}
 
       <div className="space-y-3">
-        {umowy.map((u) => (
+        {!edytowana && blad && (
+          <div className="rounded-xl bg-rose-50 px-4 py-2.5 text-xs text-rose-700">{blad}</div>
+        )}
+        {umowy.map((u) => {
+          const przypisaniIds = new Set(u.kierowcy.map((k) => k.id_osoby));
+          const wolneOsoby = dostepneOsoby.filter((o) => !przypisaniIds.has(o.id_osoby));
+          return (
           <div
             key={u.id_umowy}
             className="rounded-2xl border border-neutral-200/80 bg-white p-5 space-y-3.5"
@@ -230,19 +243,25 @@ export function UmowyPanelClient({
                   <button
                     type="button"
                     onClick={() => otworzEdycje(u, "faktyczne_wydanie")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                      u.ma_wydanie
+                        ? "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
+                        : "bg-neutral-900 text-white hover:bg-neutral-800"
+                    }`}
                   >
-                    <Edit3 className="h-3.5 w-3.5 text-neutral-400" />
+                    <Edit3 className={`h-3.5 w-3.5 ${u.ma_wydanie ? "text-neutral-400" : "text-white"}`} />
                     {u.ma_wydanie ? "Koryguj wydanie" : "Wydaj pojazd"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => otworzEdycje(u, "faktyczny_zwrot")}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 cursor-pointer"
-                  >
-                    <Clock className="h-3.5 w-3.5" />
-                    {u.ma_zwrot ? "Koryguj zwrot" : "Zapisz zwrot"}
-                  </button>
+                  {u.ma_wydanie && (
+                    <button
+                      type="button"
+                      onClick={() => otworzEdycje(u, "faktyczny_zwrot")}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 cursor-pointer"
+                    >
+                      <Clock className="h-3.5 w-3.5" />
+                      {u.ma_zwrot ? "Koryguj zwrot" : "Zapisz zwrot"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -250,12 +269,18 @@ export function UmowyPanelClient({
             <div className="grid gap-3 sm:grid-cols-2 rounded-xl bg-neutral-50 px-4 py-3 text-xs">
               <div>
                 <span className="text-neutral-400">Wydanie: </span>
-                <strong className="tabular-nums text-neutral-900">{u.wydanie_tekst}</strong>
+                <strong className="tabular-nums text-neutral-900">
+                  {u.ma_wydanie ? u.wydanie_tekst : "Oczekuje na wydanie"}
+                </strong>
               </div>
               <div>
                 <span className="text-neutral-400">Zwrot: </span>
                 <strong className="tabular-nums text-neutral-900">
-                  {u.ma_zwrot ? u.zwrot_tekst : "W trakcie najmu"}
+                  {u.ma_zwrot
+                    ? u.zwrot_tekst
+                    : u.ma_wydanie
+                      ? "W trakcie najmu"
+                      : "Oczekuje na wydanie"}
                 </strong>
               </div>
             </div>
@@ -286,15 +311,15 @@ export function UmowyPanelClient({
                 ))
               )}
 
-              {mozeEdytowac && dostepneOsoby.length > 0 && (
+              {mozeEdytowac && wolneOsoby.length > 0 && (
                 dodajKierowceUmowaId === u.id_umowy ? (
                   <div className="inline-flex items-center gap-1.5">
                     <select
-                      value={wybranaOsobaId}
+                      value={wolneOsoby.some((o) => o.id_osoby === wybranaOsobaId) ? wybranaOsobaId : wolneOsoby[0].id_osoby}
                       onChange={(e) => setWybranaOsobaId(Number(e.target.value))}
                       className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11px]"
                     >
-                      {dostepneOsoby.map((o) => (
+                      {wolneOsoby.map((o) => (
                         <option key={o.id_osoby} value={o.id_osoby}>
                           {o.etykieta}
                         </option>
@@ -318,7 +343,10 @@ export function UmowyPanelClient({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setDodajKierowceUmowaId(u.id_umowy)}
+                    onClick={() => {
+                      setWybranaOsobaId(wolneOsoby[0].id_osoby);
+                      setDodajKierowceUmowaId(u.id_umowy);
+                    }}
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 cursor-pointer"
                   >
                     <UserPlus className="h-3 w-3" /> Dodaj kierowcę
@@ -341,7 +369,8 @@ export function UmowyPanelClient({
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

@@ -557,7 +557,7 @@ async function seed() {
     { id_rezerwacji: rezGolfAktywna.id_rezerwacji, id_punktu_odbioru: punktJasionka.id_punktu, id_punktu_zwrotu: punktJasionka.id_punktu, status_rezerwacji: "ZREALIZOWANA", kwota_najmu: "945.00", wymagana_kaucja: "1800.00", oplacona: true, id_transakcji_platnosci: "PAY-REZ-SEED-006", data_platnosci: parsujCzasPolski("2026-12-10", "13:05") },
   ]);
 
-  const [umJanDemoA, umAnnaLuka1, umJohnLuka2, umFirmaCorolla, umGolfAktywna] = await db
+  const [umJanDemoA, umAnnaLuka1, umJohnLuka2, umFirmaCorolla] = await db
     .insert(umowa_najmu)
     .values([
       {
@@ -676,7 +676,7 @@ async function seed() {
       miejsce_zdarzenia: "Trasa S19 Jasionka — węzeł Rzeszów Wschód",
       kod_naruszenia: "PREDKOSC",
       przekroczenie_kmh: 24,
-      sciezka_skanu: "demo-leasing-policja.svg",
+      sciezka_skanu: "demo-leasing-policja.png",
       id_samochodu: autoCorolla.id_samochodu,
       id_umowy: umFirmaCorolla.id_umowy,
       id_uzycia: null,
@@ -723,7 +723,7 @@ async function seed() {
       miejsce_zdarzenia: "Rzeszów, ul. 3 Maja (strefa B-36)",
       kod_naruszenia: "PARKOWANIE",
       przekroczenie_kmh: null,
-      sciezka_skanu: "demo-bufor-straz.svg",
+      sciezka_skanu: "demo-bufor-straz.png",
       id_samochodu: autoOctavia.id_samochodu,
       id_umowy: null,
       id_uzycia: null,
@@ -771,7 +771,7 @@ async function seed() {
       miejsce_zdarzenia: "Rzeszów, ul. Sokoła (Strefa Płatnego Parkowania)",
       kod_naruszenia: "STREFY_PLATNE",
       przekroczenie_kmh: null,
-      sciezka_skanu: "demo-bufor-straz.svg",
+      sciezka_skanu: "demo-bufor-straz.png",
       id_samochodu: autoOctavia.id_samochodu,
       id_umowy: umAnnaLuka1.id_umowy,
       id_uzycia: null,
@@ -827,7 +827,7 @@ async function seed() {
       miejsce_zdarzenia: "Rzeszów, ul. Warszawska",
       kod_naruszenia: "PREDKOSC",
       przekroczenie_kmh: 16,
-      sciezka_skanu: "demo-fotoradar-gitd.svg",
+      sciezka_skanu: "demo-fotoradar-gitd.png",
       id_samochodu: autoOctavia.id_samochodu,
       id_umowy: null,
       id_uzycia: uzMyjnia.id_uzycia,
@@ -874,7 +874,7 @@ async function seed() {
       miejsce_zdarzenia: "Rzeszów, Rynek — wjazd bez zezwolenia",
       kod_naruszenia: "PARKOWANIE",
       przekroczenie_kmh: null,
-      sciezka_skanu: "demo-bufor-straz.svg",
+      sciezka_skanu: "demo-bufor-straz.png",
       id_samochodu: autoOctavia.id_samochodu,
       id_umowy: umJohnLuka2.id_umowy,
       id_uzycia: null,

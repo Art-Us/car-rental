@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { rozstrzygnijWyjasnienie } from "@/db/repo/zawiadomienia.repo";
 import { parsujDodatnieId } from "@/lib/http";
@@ -40,6 +41,10 @@ export async function POST(
     } else {
       return NextResponse.json({ error: "Nieznany typ rozstrzygnięcia." }, { status: 400 });
     }
+
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath(`/panel/zawiadomienia/${idNum}`);
+    revalidatePath("/panel/dashboard");
 
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { zatwierdzWskazanieSprawy } from "@/db/repo/zawiadomienia.repo";
 import { parsujDodatnieId } from "@/lib/http";
@@ -17,6 +18,8 @@ export async function POST(
     const idNum = parsujDodatnieId(id);
     if (!idNum) return NextResponse.json({ error: "Niepoprawne ID zawiadomienia." }, { status: 400 });
     await zatwierdzWskazanieSprawy(idNum, auth.sesja);
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath(`/panel/zawiadomienia/${idNum}`);
     return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Błąd zatwierdzania wskazania.";

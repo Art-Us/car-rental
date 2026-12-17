@@ -5,6 +5,7 @@ import {
   rodzaj_naruszenia,
   leasingodawca,
   samochod,
+  samochod_punkt,
   umowa_najmu,
   rezerwacja,
   cennik,
@@ -23,7 +24,6 @@ import {
 import { desc, eq, sql, and, isNotNull } from "drizzle-orm";
 import {
   rejestrujZawiadomienie,
-  wyliczTerminOdpowiedzi,
   dopasujZdarzenie,
   zaproponujOsobeDoWskazania,
   zatwierdzWskazanie,
@@ -153,38 +153,6 @@ async function pobierzKontekstDopasowania(nrRejZPisma: string, chwilaZdarzenia: 
       };
     }),
   };
-}
-
-/**
- * Podgląd na żywo dla ekranu split-screen (WN-07 < 3 min, WN-01 < 2 s):
- * liczy RB-01 i wykonuje symulację RB-02/RB-03 bez zapisu do bazy.
- */
-export async function podgladDopasowaniaNaZywo(wejscie: {
-  data_doreczenia: string;
-  termin_z_pisma: string | null;
-  dni_z_pisma: number | null;
-  nr_rej_z_pisma: string;
-  chwila_zdarzenia: Date | null;
-}) {
-  const konfig = await pobierzKonfiguracjeRegul();
-  const termin = wejscie.data_doreczenia
-    ? wyliczTerminOdpowiedzi(
-        {
-          data_doreczenia: wejscie.data_doreczenia,
-          termin_z_pisma: wejscie.termin_z_pisma,
-          dni_z_pisma: wejscie.dni_z_pisma,
-        },
-        konfig,
-      )
-    : null;
-
-  const kontekst = await pobierzKontekstDopasowania(
-    wejscie.nr_rej_z_pisma,
-    wejscie.chwila_zdarzenia,
-  );
-  const dopasowanie = dopasujZdarzenie(kontekst, konfig);
-
-  return { termin, dopasowanie };
 }
 
 /**
@@ -345,12 +313,14 @@ export async function pobierzSzczegolySprawy(idZawiadomienia: number) {
       nar: rodzaj_naruszenia,
       leas: leasingodawca,
       sam: samochod,
+      samMeta: samochod_punkt,
     })
     .from(zawiadomienie)
     .innerJoin(organ, eq(zawiadomienie.id_organu, organ.id_organu))
     .innerJoin(rodzaj_naruszenia, eq(zawiadomienie.kod_naruszenia, rodzaj_naruszenia.kod))
     .leftJoin(leasingodawca, eq(zawiadomienie.id_leasingodawcy, leasingodawca.id_leasingodawcy))
     .leftJoin(samochod, eq(zawiadomienie.id_samochodu, samochod.id_samochodu))
+    .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
     .where(eq(zawiadomienie.id_zawiadomienia, idZawiadomienia))
     .limit(1);
 
@@ -606,7 +576,9 @@ export async function pobierzSzczegolySprawy(idZawiadomienia: number) {
     organ: glowny.org,
     naruszenie: glowny.nar,
     leasingodawca: glowny.leas,
-    samochod: glowny.sam,
+    samochod: glowny.sam
+      ? { ...glowny.sam, zdjecie_url: glowny.samMeta?.zdjecie_url ?? null }
+      : null,
     umowa: umowaInfo,
     uzycie: uzycieInfo,
     propozycjaRB04,

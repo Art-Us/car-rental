@@ -18,7 +18,9 @@ next-env.d.ts
 # Storage & Backups
 storage/scans/*
 !storage/scans/.gitkeep
-!storage/scans/demo-*.svg
+!storage/scans/demo-*
+storage/cars/*
+!storage/cars/.gitkeep
 backups/
 
 # Logs & OS

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { rozpatrzReklamacjeSprawy } from "@/db/repo/zawiadomienia.repo";
 import { parsujDodatnieId } from "@/lib/http";
@@ -21,6 +22,13 @@ export async function POST(
       return NextResponse.json({ error: "Wybierz decyzję UZNANA lub ODRZUCONA." }, { status: 400 });
     }
     await rozpatrzReklamacjeSprawy(idNum, body.decyzja, auth.sesja);
+    revalidatePath("/panel/reklamacje");
+    revalidatePath("/panel/zawiadomienia");
+    revalidatePath("/panel/klienci");
+    revalidatePath("/panel/raporty");
+    revalidatePath("/panel/dashboard");
+    revalidatePath("/panel-klienta");
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Błąd rozpatrywania reklamacji.";

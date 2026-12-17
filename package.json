@@ -18,6 +18,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "drizzle-orm": "^0.38.3",
@@ -26,7 +27,6 @@
     "nodemailer": "^6.9.16",
     "otpauth": "^9.3.6",
     "pdf-lib": "^1.17.1",
-    "@pdf-lib/fontkit": "^1.1.1",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
@@ -43,6 +43,8 @@
     "@types/react": "^19.0.6",
     "@types/react-dom": "^19.0.3",
     "drizzle-kit": "^0.30.1",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^15.1.6",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",

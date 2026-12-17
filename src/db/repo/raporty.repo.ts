@@ -84,7 +84,9 @@ export async function wyslijCodzienneAlertySpecjalistom() {
       .join("\n");
 
     for (const sp of specjalisci) {
-      const email = `${sp.login}@wypozyczalnia-rzeszow.pl`;
+      const email = sp.login.includes("@")
+        ? sp.login
+        : `${sp.login}@wypozyczalnia-rzeszow.pl`;
       const res = await wyslijEmail({
         typ: "ALERT_TERMINU",
         doEmail: email,
@@ -320,7 +322,10 @@ export async function wykonajAnonimizacjeRODO(sesja: AktywnaSesja) {
 
       await tx
         .update(konto_autoryzacja)
-        .set({ aktywne: false })
+        .set({
+          aktywne: false,
+          email_lub_login: `anon-${row.id_klienta}@rodo.local`,
+        })
         .where(eq(konto_autoryzacja.id_klienta, row.id_klienta));
     });
     zanonimizowano++;

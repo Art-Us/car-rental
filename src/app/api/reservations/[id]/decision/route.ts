@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { wymagajAutoryzacjiAPI } from "@/lib/auth/session";
 import { BladRezerwacji, decyzjaKierownikaORezerwacji } from "@/db/repo/najem.repo";
 import { parsujDodatnieId } from "@/lib/http";
@@ -27,6 +28,10 @@ export async function POST(
       String(body.uzasadnienie || ""),
       auth.sesja,
     );
+
+    revalidatePath("/panel/rezerwacje");
+    revalidatePath("/panel/dashboard");
+    revalidatePath("/panel-klienta");
 
     return NextResponse.json({ ok: true });
   } catch (err) {

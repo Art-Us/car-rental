@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Download, Mail, ExternalLink, CheckCircle2, FileJson } from "lucide-react";
 import { StatusSprawyBadge } from "./badges";
 
+const MAILPIT_URL = process.env.NEXT_PUBLIC_MAILPIT_URL || "http://localhost:8025";
+
 interface KpiData {
   okres: string;
   liczba_spraw: number;
@@ -56,19 +58,29 @@ export function RaportyPanelClient({
   const router = useRouter();
   const [wysylanieAlertow, setWysylanieAlertow] = useState(false);
   const [komunikat, setKomunikat] = useState<string | null>(null);
+  const [blad, setBlad] = useState<string | null>(null);
 
   async function wyslijAlertyTeraz() {
     setWysylanieAlertow(true);
     setKomunikat(null);
+    setBlad(null);
     try {
       const res = await fetch("/api/cron/deadline-alerts", { method: "POST" });
-      const d = await res.json();
-      if (res.ok) {
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBlad(d.error || "Nie udało się wysłać powiadomień o terminach.");
+        return;
+      }
+      if (d.liczba_alertow === 0) {
+        setKomunikat("Brak pilnych spraw do wysłania — wszystkie terminy są bezpieczne.");
+      } else {
         setKomunikat(
           `Wysłano powiadomienia (${d.liczba_alertow} pilnych spraw) — sprawdź Mailpit.`,
         );
-        router.refresh();
       }
+      router.refresh();
+    } catch {
+      setBlad("Błąd połączenia z serwerem podczas wysyłki alertów.");
     } finally {
       setWysylanieAlertow(false);
     }
@@ -155,10 +167,12 @@ export function RaportyPanelClient({
         <div className="rounded-2xl border border-neutral-200/80 bg-white p-5">
           <div className="text-xs font-medium text-neutral-500">Terminowość odpowiedzi</div>
           <div className="mt-2 text-3xl font-semibold text-emerald-600 tabular-nums">
-            {kpi.terminowosc_procent}%
+            {kpi.liczba_wyslanych > 0 ? `${kpi.terminowosc_procent}%` : "—"}
           </div>
           <div className="mt-1 text-[11px] text-neutral-400">
-            W terminie: {kpi.liczba_w_terminie} / {kpi.liczba_wyslanych}
+            {kpi.liczba_wyslanych > 0
+              ? `W terminie: ${kpi.liczba_w_terminie} / ${kpi.liczba_wyslanych}`
+              : "Brak wysłanych wskazań"}
           </div>
         </div>
 
@@ -187,14 +201,18 @@ export function RaportyPanelClient({
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="rounded-2xl border border-neutral-200/80 bg-white p-5 space-y-3">
           <h2 className="text-sm font-semibold text-neutral-900">Sprawy wg statusu</h2>
-          <div className="space-y-2">
-            {Object.entries(kpi.wg_statusu).map(([status, ile]) => (
-              <div key={status} className="flex items-center justify-between text-xs">
-                <StatusSprawyBadge status={status} />
-                <span className="font-semibold text-neutral-900 tabular-nums">{ile}</span>
-              </div>
-            ))}
-          </div>
+          {Object.keys(kpi.wg_statusu).length === 0 ? (
+            <p className="text-xs text-neutral-400 py-2">Brak spraw w wybranym okresie.</p>
+          ) : (
+            <div className="space-y-2">
+              {Object.entries(kpi.wg_statusu).map(([status, ile]) => (
+                <div key={status} className="flex items-center justify-between text-xs">
+                  <StatusSprawyBadge status={status} />
+                  <span className="font-semibold text-neutral-900 tabular-nums">{ile}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-2xl border border-neutral-200/80 bg-white p-5 space-y-3">
@@ -235,7 +253,7 @@ export function RaportyPanelClient({
           </div>
           <div className="flex items-center gap-2">
             <a
-              href="http://localhost:8025"
+              href={MAILPIT_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-50"
@@ -253,6 +271,9 @@ export function RaportyPanelClient({
           </div>
         </div>
 
+        {blad && (
+          <div className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs text-rose-700">{blad}</div>
+        )}
         {komunikat && (
           <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800">
             <CheckCircle2 className="h-4 w-4 shrink-0" />

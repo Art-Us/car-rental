@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -104,6 +105,26 @@ export async function POST(request: Request) {
     const d = parsed.data;
     const emailNorm = d.email.toLowerCase();
 
+    const [istniejaceKonto, istniejacyKlient] = await Promise.all([
+      db
+        .select({ id_konta: konto_autoryzacja.id_konta })
+        .from(konto_autoryzacja)
+        .where(eq(konto_autoryzacja.email_lub_login, emailNorm))
+        .limit(1),
+      db
+        .select({ id_klienta: klient.id_klienta })
+        .from(klient)
+        .where(eq(klient.email, emailNorm))
+        .limit(1),
+    ]);
+
+    if (istniejaceKonto[0] || istniejacyKlient[0]) {
+      return NextResponse.json(
+        { error: "Klient lub konto o tym adresie e-mail już istnieje w systemie." },
+        { status: 409 },
+      );
+    }
+
     if (d.typ === "OSOBA") {
       if (!d.imie || !d.nazwisko || !d.nr_dokumentu || !d.nr_prawa_jazdy || !d.prawo_jazdy_wazne_do) {
         return NextResponse.json(
@@ -155,16 +176,13 @@ export async function POST(request: Request) {
         powazne_naruszenie: false,
       });
 
-      await tx
-        .insert(konto_autoryzacja)
-        .values({
-          typ_konta: "KLIENT",
-          id_klienta: kl.id_klienta,
-          email_lub_login: emailNorm,
-          haslo_hash: haszujHaslo(d.haslo || "Haslo123!"),
-          wymaga_2fa: false,
-        })
-        .onConflictDoNothing();
+      await tx.insert(konto_autoryzacja).values({
+        typ_konta: "KLIENT",
+        id_klienta: kl.id_klienta,
+        email_lub_login: emailNorm,
+        haslo_hash: haszujHaslo(d.haslo || "Haslo123!"),
+        wymaga_2fa: false,
+      });
 
       return kl;
     });
@@ -177,7 +195,13 @@ export async function POST(request: Request) {
       po: { typ: d.typ, email: emailNorm },
     });
 
-    return NextResponse.json({ klient: nowy }, { status: 201 });
+    revalidatePath("/panel/klienci");
+    revalidatePath("/panel/rezerwacje");
+
+    return NextResponse.json(
+      { klient: nowy, uzyto_hasla_startowego: !d.haslo },
+      { status: 201 },
+    );
   } catch (err) {
     const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd dodawania klienta.");
     return NextResponse.json({ error: komunikat }, { status });

@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { klient, osoba, historia_kategorii } from "@/db/schema";
 import { pobierzSesje } from "@/lib/auth/session";
+import { pobierzKonfiguracjeRegul } from "@/db/repo/konfiguracja.repo";
 import { mozeWidziecSzczegolyMandatowKlienta } from "@/domain/wspolne/rbac";
 import { KlienciPanelClient } from "@/components/klienci-panel-client";
 
@@ -11,7 +12,7 @@ export default async function PanelKlienciPage() {
   const sesja = (await pobierzSesje())!;
   const widziSzczegoly = mozeWidziecSzczegolyMandatowKlienta(sesja.rola);
 
-  const [klienciRows, histRows] = await Promise.all([
+  const [klienciRows, histRows, konfig] = await Promise.all([
     db
       .select({ kl: klient, os: osoba })
       .from(klient)
@@ -21,6 +22,7 @@ export default async function PanelKlienciPage() {
       .select()
       .from(historia_kategorii)
       .orderBy(desc(historia_kategorii.data_przeliczenia), desc(historia_kategorii.id_wpisu)),
+    pobierzKonfiguracjeRegul(),
   ]);
 
   const katMapa = new Map<number, typeof historia_kategorii.$inferSelect>();
@@ -54,6 +56,8 @@ export default async function PanelKlienciPage() {
       rola={sesja.rola}
       widziSzczegoly={widziSzczegoly}
       klienci={lista}
+      oknoRyzykaMiesiace={konfig.okno_ryzyka_miesiace}
+      mnoznikKaucjiB={konfig.mnoznik_kaucji_b}
     />
   );
 }

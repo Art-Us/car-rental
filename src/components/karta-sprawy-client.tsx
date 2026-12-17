@@ -19,7 +19,11 @@ import {
 } from "./badges";
 import { pobierzZdjecieSamochodu } from "@/lib/car-images";
 
+const MAILPIT_URL = process.env.NEXT_PUBLIC_MAILPIT_URL || "http://localhost:8025";
+
 interface KartaSprawyProps {
+  progPowaznegoKmh?: number;
+  mnoznikKaucjiB?: number;
   dane: {
     zawiadomienie: {
       id_zawiadomienia: number;
@@ -37,7 +41,12 @@ interface KartaSprawyProps {
     organ: { nazwa: string; typ: string; adres_korespondencyjny: string; adres_e_doreczen: string | null };
     naruszenie: { kod: string; nazwa: string; powazne: boolean };
     leasingodawca: { nazwa: string } | null;
-    samochod: { nr_rejestracyjny: string; marka: string; model: string } | null;
+    samochod: {
+      nr_rejestracyjny: string;
+      marka: string;
+      model: string;
+      zdjecie_url?: string | null;
+    } | null;
     umowa: {
       id_umowy: number;
       nr_umowy: string;
@@ -109,7 +118,11 @@ function aktywnyKrok(status: string): number {
   return 4;
 }
 
-export function KartaSprawyClient({ dane }: KartaSprawyProps) {
+export function KartaSprawyClient({
+  dane,
+  progPowaznegoKmh = 50,
+  mnoznikKaucjiB = 1.5,
+}: KartaSprawyProps) {
   const router = useRouter();
   const z = dane.zawiadomienie;
   const krok = aktywnyKrok(z.status);
@@ -231,7 +244,11 @@ export function KartaSprawyClient({ dane }: KartaSprawyProps) {
               <div className="sm:w-36 shrink-0 aspect-[16/10] sm:aspect-auto rounded-xl overflow-hidden bg-[#F3F4F6]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={pobierzZdjecieSamochodu(dane.samochod.marka, dane.samochod.model)}
+                  src={pobierzZdjecieSamochodu(
+                    dane.samochod.marka,
+                    dane.samochod.model,
+                    dane.samochod.zdjecie_url,
+                  )}
                   alt={dane.samochod.model}
                   className="h-full w-full object-cover"
                 />
@@ -262,7 +279,7 @@ export function KartaSprawyClient({ dane }: KartaSprawyProps) {
                   {z.przekroczenie_kmh !== null && (
                     <span
                       className={`ml-1 font-semibold ${
-                        z.przekroczenie_kmh > 50 ? "text-rose-600" : "text-neutral-900"
+                        z.przekroczenie_kmh > progPowaznegoKmh ? "text-rose-600" : "text-neutral-900"
                       }`}
                     >
                       (+{z.przekroczenie_kmh} km/h)
@@ -387,7 +404,11 @@ export function KartaSprawyClient({ dane }: KartaSprawyProps) {
                     {dane.propozycjaRB04.nazwa_wskazanego}
                   </span>
                   {dane.umowa && (
-                    <KategoriaBadge kategoria={dane.umowa.kategoria_klienta} pokazOpis />
+                    <KategoriaBadge
+                      kategoria={dane.umowa.kategoria_klienta}
+                      pokazOpis
+                      mnoznikKaucjiB={mnoznikKaucjiB}
+                    />
                   )}
                 </div>
                 <div className="text-neutral-600">
@@ -498,21 +519,23 @@ export function KartaSprawyClient({ dane }: KartaSprawyProps) {
                 </span>
                 <div className="flex items-center gap-2">
                   <a
-                    href="http://localhost:8025"
+                    href={MAILPIT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-2.5 py-1 text-[11px] font-medium text-neutral-600 hover:bg-neutral-50"
                   >
                     <Mail className="h-3 w-3" /> Mailpit <ExternalLink className="h-3 w-3" />
                   </a>
-                  {!dane.oplata.oplacona && dane.oplata.reklamacja?.decyzja !== "UZNANA" && (
-                    <Link
-                      href={`/panel-klienta/platnosc/${dane.oplata.id_oplaty}`}
-                      className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-800"
-                    >
-                      Bramka płatności
-                    </Link>
-                  )}
+                  {!dane.oplata.oplacona &&
+                    dane.oplata.reklamacja?.decyzja !== "UZNANA" &&
+                    z.status !== "REKLAMACJA" && (
+                      <Link
+                        href={`/panel-klienta/platnosc/${dane.oplata.id_oplaty}`}
+                        className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-800"
+                      >
+                        Bramka płatności
+                      </Link>
+                    )}
                 </div>
               </div>
 
@@ -572,13 +595,21 @@ export function KartaSprawyClient({ dane }: KartaSprawyProps) {
               />
             </button>
             {pokazSkan && (
-              <div className="border-t border-neutral-100 p-4 bg-neutral-50">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/notices/${z.id_zawiadomienia}/scan`}
-                  alt="Skan zawiadomienia"
-                  className="max-h-[480px] w-full object-contain rounded-lg"
-                />
+              <div className="border-t border-neutral-100 p-4 bg-neutral-100/70">
+                {z.sciezka_skanu.toLowerCase().endsWith(".pdf") ? (
+                  <iframe
+                    src={`/api/notices/${z.id_zawiadomienia}/scan`}
+                    title="Skan zawiadomienia PDF"
+                    className="h-[520px] w-full rounded-lg bg-white ring-1 ring-neutral-200/70"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/notices/${z.id_zawiadomienia}/scan`}
+                    alt="Skan zawiadomienia"
+                    className="max-h-[560px] w-full object-contain rounded-lg bg-white shadow-sm ring-1 ring-neutral-200/70"
+                  />
+                )}
               </div>
             )}
           </div>

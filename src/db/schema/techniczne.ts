@@ -41,6 +41,8 @@ export const samochod_punkt = pgTable("samochod_punkt", {
   skrzynia: varchar("skrzynia", { length: 30 }).notNull().default("Automatyczna"),
   paliwo: varchar("paliwo", { length: 30 }).notNull().default("Benzyna"),
   klasa_pojazdu: varchar("klasa_pojazdu", { length: 40 }).notNull().default("Kompakt"),
+  zdjecie_url: text("zdjecie_url"),
+  powod_niedostepnosci: text("powod_niedostepnosci"),
 });
 
 /** Metadane rezerwacji (punkty odbioru/zwrotu, status zgody kierownika i opłaty przy rezerwacji) */

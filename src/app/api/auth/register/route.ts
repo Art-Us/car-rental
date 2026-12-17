@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -6,21 +7,26 @@ import { osoba, klient, konto_autoryzacja, historia_kategorii } from "@/db/schem
 import { haszujHaslo } from "@/lib/auth/crypto";
 import { utworzSesje } from "@/lib/auth/session";
 import { zapiszDziennikZdarzen } from "@/lib/audit";
+import { przyjaznyBladSerwera } from "@/lib/http";
 
 const registerSchema = z.object({
   typ: z.enum(["OSOBA", "FIRMA"]).default("OSOBA"),
-  imie: z.string().trim().min(2).optional(),
-  nazwisko: z.string().trim().min(2).optional(),
+  imie: z.string().trim().min(2, "Imię musi mieć min. 2 znaki").optional().or(z.literal("")),
+  nazwisko: z.string().trim().min(2, "Nazwisko musi mieć min. 2 znaki").optional().or(z.literal("")),
   pesel: z.string().trim().regex(/^\d{11}$/, "PESEL musi mieć 11 cyfr").optional().or(z.literal("")),
-  nr_dokumentu: z.string().trim().min(3).optional(),
-  kraj_dokumentu: z.string().trim().min(2).default("PL"),
-  nr_prawa_jazdy: z.string().trim().min(3).optional(),
-  prawo_jazdy_wazne_do: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  nazwa_firmy: z.string().trim().min(2).optional(),
-  nip: z.string().trim().min(10).max(20).optional(),
+  nr_dokumentu: z.string().trim().min(3, "Numer dokumentu musi mieć min. 3 znaki").optional().or(z.literal("")),
+  kraj_dokumentu: z.string().trim().min(2).max(3).default("PL"),
+  nr_prawa_jazdy: z.string().trim().min(3, "Numer prawa jazdy musi mieć min. 3 znaki").optional().or(z.literal("")),
+  prawo_jazdy_wazne_do: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Podaj datę ważności prawa jazdy (RRRR-MM-DD)")
+    .optional()
+    .or(z.literal("")),
+  nazwa_firmy: z.string().trim().min(2, "Nazwa firmy musi mieć min. 2 znaki").optional().or(z.literal("")),
+  nip: z.string().trim().min(10, "NIP musi mieć min. 10 znaków").max(20).optional().or(z.literal("")),
   email: z.string().trim().email("Niepoprawny adres e-mail"),
-  telefon: z.string().trim().min(7),
-  adres_korespondencyjny: z.string().trim().min(5),
+  telefon: z.string().trim().min(7, "Numer telefonu musi mieć min. 7 znaków"),
+  adres_korespondencyjny: z.string().trim().min(5, "Podaj pełny adres korespondencyjny"),
   haslo: z.string().min(8, "Hasło musi mieć minimum 8 znaków"),
 });
 
@@ -38,13 +44,20 @@ export async function POST(request: Request) {
     const d = parsed.data;
     const emailNorm = d.email.toLowerCase();
 
-    const istniejace = await db
-      .select()
-      .from(konto_autoryzacja)
-      .where(eq(konto_autoryzacja.email_lub_login, emailNorm))
-      .limit(1);
+    const [istniejace, istniejacyKlient] = await Promise.all([
+      db
+        .select({ id_konta: konto_autoryzacja.id_konta })
+        .from(konto_autoryzacja)
+        .where(eq(konto_autoryzacja.email_lub_login, emailNorm))
+        .limit(1),
+      db
+        .select({ id_klienta: klient.id_klienta })
+        .from(klient)
+        .where(eq(klient.email, emailNorm))
+        .limit(1),
+    ]);
 
-    if (istniejace[0]) {
+    if (istniejace[0] || istniejacyKlient[0]) {
       return NextResponse.json(
         { error: "Konto o tym adresie e-mail już istnieje." },
         { status: 409 },
@@ -117,13 +130,19 @@ export async function POST(request: Request) {
       po: { email: emailNorm, typ: d.typ },
     });
 
-    return NextResponse.json({
-      ok: true,
-      id_klienta: wynik.nowyKlient.id_klienta,
-      redirectTo: "/panel-klienta",
-    });
+    revalidatePath("/panel/klienci");
+    revalidatePath("/panel/rezerwacje");
+
+    return NextResponse.json(
+      {
+        ok: true,
+        id_klienta: wynik.nowyKlient.id_klienta,
+        redirectTo: "/panel-klienta",
+      },
+      { status: 201 },
+    );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Błąd rejestracji klienta.";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    const { status, komunikat } = przyjaznyBladSerwera(err, "Błąd rejestracji klienta.");
+    return NextResponse.json({ error: komunikat }, { status });
   }
 }
