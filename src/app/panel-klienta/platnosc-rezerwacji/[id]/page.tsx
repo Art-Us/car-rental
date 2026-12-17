@@ -6,6 +6,7 @@ import {
   rezerwacja,
   rezerwacja_meta,
   samochod,
+  samochod_punkt,
   punkt_obslugi,
 } from "@/db/schema";
 import { pobierzAktywnyCennik } from "@/db/repo/najem.repo";
@@ -51,10 +52,12 @@ export default async function PlatnoscRezerwacjiPage({
       rez: rezerwacja,
       meta: rezerwacja_meta,
       sam: samochod,
+      samMeta: samochod_punkt,
     })
     .from(rezerwacja)
     .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
     .innerJoin(samochod, eq(rezerwacja.id_samochodu, samochod.id_samochodu))
+    .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
     .where(eq(rezerwacja.id_rezerwacji, idRezerwacji))
     .limit(1);
 
@@ -110,7 +113,7 @@ export default async function PlatnoscRezerwacjiPage({
           <div className="aspect-[16/8] w-full bg-[#F3F4F6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={pobierzZdjecieSamochodu(row.sam.marka, row.sam.model)}
+              src={pobierzZdjecieSamochodu(row.sam.marka, row.sam.model, row.samMeta?.zdjecie_url)}
               alt={`${row.sam.marka} ${row.sam.model}`}
               className="h-full w-full object-cover"
             />

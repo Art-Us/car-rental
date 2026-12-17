@@ -53,12 +53,22 @@ export default async function PanelFlotaPage() {
         id_samochodu: sam.id_samochodu,
         nr_rejestracyjny: sam.nr_rejestracyjny,
         vin: sam.vin,
+        marka: sam.marka,
+        model: sam.model,
         marka_model: `${sam.marka} ${sam.model}`,
         stan: sam.stan,
+        id_punktu: meta?.id_punktu ?? punkty[0]?.id_punktu ?? 1,
         punkt: pkt?.nazwa ?? "—",
+        id_leasingodawcy: sam.id_leasingodawcy,
         leasingodawca: leas?.nazwa ?? "Własność",
+        rok_produkcji: meta?.rok_produkcji ?? 2025,
+        skrzynia: meta?.skrzynia ?? "Automatyczna",
+        paliwo: meta?.paliwo ?? "Benzyna",
+        klasa_pojazdu: meta?.klasa_pojazdu ?? "Kompakt",
         detale: meta ? `${meta.rok_produkcji} · ${meta.paliwo} · ${meta.skrzynia.split(" ")[0]}` : "—",
-        zdjecie: pobierzZdjecieSamochodu(sam.marka, sam.model),
+        zdjecie: pobierzZdjecieSamochodu(sam.marka, sam.model, meta?.zdjecie_url),
+        ma_wlasne_zdjecie: Boolean(meta?.zdjecie_url),
+        powod_niedostepnosci: meta?.powod_niedostepnosci ?? null,
       }))}
       punkty={punkty}
       leasingodawcy={leasingi}

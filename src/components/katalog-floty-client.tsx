@@ -16,6 +16,7 @@ export interface KatalogAuto {
   paliwo: string;
   klasa: string;
   zdjecie: string;
+  powodNiedostepnosci?: string | null;
   stawkaDoby: number;
 }
 
@@ -71,6 +72,7 @@ export function KatalogFlotyClient({ auta }: { auta: KatalogAuto[] }) {
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {widoczne.map((a) => {
           const dostepny = a.stan === "DOSTEPNY";
+          const zablokowany = a.stan === "SERWIS" || a.stan === "WEWNETRZNE_UZYCIE";
           return (
             <div
               key={a.id_samochodu}
@@ -82,22 +84,21 @@ export function KatalogFlotyClient({ auta }: { auta: KatalogAuto[] }) {
                 <img
                   src={a.zdjecie}
                   alt={`${a.marka} ${a.model}`}
-                  className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                  className={`h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] ${
+                    zablokowany ? "opacity-75 grayscale-[25%]" : ""
+                  }`}
                 />
                 <div className="absolute top-3 left-3">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur-md ${
+                    className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur-md ${
                       dostepny
                         ? "bg-white/90 text-emerald-700"
-                        : "bg-white/90 text-neutral-600"
+                        : zablokowany
+                          ? "bg-amber-50/95 text-amber-800"
+                          : "bg-white/90 text-neutral-600"
                     }`}
                   >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        dostepny ? "bg-emerald-500" : "bg-neutral-400"
-                      }`}
-                    />
-                    {dostepny ? "Dostępny" : a.stan === "WYNAJETY" ? "Wynajęty" : "Serwis"}
+                    {dostepny ? "Dostępny" : a.stan === "WYNAJETY" ? "Wynajęty" : "Niedostępny"}
                   </span>
                 </div>
                 <span className="absolute top-3 right-3 rounded-full bg-white/85 backdrop-blur-md px-2.5 py-1 text-[11px] font-medium text-neutral-600">
@@ -138,13 +139,19 @@ export function KatalogFlotyClient({ auta }: { auta: KatalogAuto[] }) {
                     </span>
                     <span className="text-xs text-neutral-400"> / doba</span>
                   </div>
-                  <Link
-                    href={`/rezerwacja?samochod=${a.id_samochodu}`}
-                    className="inline-flex items-center gap-1 rounded-xl bg-neutral-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-neutral-700"
-                  >
-                    Rezerwuj
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
+                  {zablokowany ? (
+                    <span className="inline-flex items-center rounded-xl bg-neutral-100 px-3.5 py-2 text-xs font-medium text-neutral-400">
+                      Niedostępny
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/rezerwacja?samochod=${a.id_samochodu}`}
+                      className="inline-flex items-center gap-1 rounded-xl bg-neutral-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-neutral-700"
+                    >
+                      Rezerwuj
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>

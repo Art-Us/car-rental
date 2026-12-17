@@ -32,7 +32,8 @@ export default async function HomePage() {
       skrzynia: meta?.skrzynia || "Automatyczna",
       paliwo: meta?.paliwo || "Benzyna",
       klasa: meta?.klasa_pojazdu || "Kompakt",
-      zdjecie: pobierzZdjecieSamochodu(sam.marka, sam.model),
+      zdjecie: pobierzZdjecieSamochodu(sam.marka, sam.model, meta?.zdjecie_url),
+      powodNiedostepnosci: meta?.powod_niedostepnosci ?? null,
       stawkaDoby: stawka,
     }));
 

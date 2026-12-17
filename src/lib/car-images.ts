@@ -1,8 +1,16 @@
 /**
  * Mapowanie modeli pojazdów na spójne zdjęcia studyjne w katalogu /public/images/cars/.
- * Dla nowo dodanych samochodów automatycznie dobiera najlepiej pasujące zdjęcie.
+ * Jeśli pojazd ma wgrane własne zdjęcie (zdjecie_url), zawsze ma ono pierwszeństwo.
  */
-export function pobierzZdjecieSamochodu(marka: string, model: string): string {
+export function pobierzZdjecieSamochodu(
+  marka: string,
+  model: string,
+  wlasneZdjecieUrl?: string | null,
+): string {
+  if (wlasneZdjecieUrl && wlasneZdjecieUrl.trim().length > 0) {
+    return wlasneZdjecieUrl.trim();
+  }
+
   const tekst = `${marka} ${model}`.toLowerCase();
 
   if (tekst.includes("octavia") || tekst.includes("skoda") || tekst.includes("škoda")) {

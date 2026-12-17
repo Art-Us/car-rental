@@ -78,14 +78,19 @@ export default async function RezerwacjaPublicPage({
         ) : (
           <RezerwacjaOnlineForm
             auta={flota
-              .filter((f) => f.sam.stan !== "WYCOFANY" && f.sam.stan !== "SERWIS")
+              .filter(
+                (f) =>
+                  f.sam.stan !== "WYCOFANY" &&
+                  f.sam.stan !== "SERWIS" &&
+                  f.sam.stan !== "WEWNETRZNE_UZYCIE",
+              )
               .map((f) => ({
                 id_samochodu: f.sam.id_samochodu,
                 nazwa: `${f.sam.marka} ${f.sam.model}`,
                 nr_rejestracyjny: f.sam.nr_rejestracyjny,
                 punkt: f.pkt?.nazwa ?? "Centrum Rzeszowa",
                 szczegoly: `${f.meta?.rok_produkcji ?? 2025} · ${f.meta?.skrzynia ?? "Automat"} · ${f.meta?.paliwo ?? "Benzyna"}`,
-                zdjecie: pobierzZdjecieSamochodu(f.sam.marka, f.sam.model),
+                zdjecie: pobierzZdjecieSamochodu(f.sam.marka, f.sam.model, f.meta?.zdjecie_url),
               }))}
             punkty={punkty}
             domyslneAutoId={params.samochod ? Number(params.samochod) : undefined}

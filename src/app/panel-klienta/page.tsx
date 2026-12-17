@@ -7,6 +7,7 @@ import {
   rezerwacja_meta,
   umowa_najmu,
   samochod,
+  samochod_punkt,
   oplata,
   platnosc,
   reklamacja,
@@ -36,11 +37,13 @@ export default async function PanelKlientaPage() {
       rez: rezerwacja,
       meta: rezerwacja_meta,
       sam: samochod,
+      samMeta: samochod_punkt,
       um: umowa_najmu,
     })
     .from(rezerwacja)
     .innerJoin(rezerwacja_meta, eq(rezerwacja.id_rezerwacji, rezerwacja_meta.id_rezerwacji))
     .innerJoin(samochod, eq(rezerwacja.id_samochodu, samochod.id_samochodu))
+    .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
     .leftJoin(umowa_najmu, eq(umowa_najmu.id_rezerwacji, rezerwacja.id_rezerwacji))
     .where(eq(rezerwacja.id_klienta, sesja.id_klienta))
     .orderBy(desc(rezerwacja.data_zlozenia));
@@ -256,7 +259,7 @@ export default async function PanelKlientaPage() {
           </h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {rezerwacjeRows.map(({ rez, meta, sam, um }) => {
+            {rezerwacjeRows.map(({ rez, meta, sam, samMeta, um }) => {
               const okres = parsujTstzrange(rez.planowany_okres);
               const status = meta.status_rezerwacji;
               const czekaNaPlatnosc = status === "OCZEKUJE_PLATNOSCI" && !meta.oplacona;
@@ -301,7 +304,7 @@ export default async function PanelKlientaPage() {
                   <div className="aspect-[16/9] w-full bg-[#F3F4F6] relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={pobierzZdjecieSamochodu(sam.marka, sam.model)}
+                      src={pobierzZdjecieSamochodu(sam.marka, sam.model, samMeta?.zdjecie_url)}
                       alt={`${sam.marka} ${sam.model}`}
                       className="h-full w-full object-cover"
                     />

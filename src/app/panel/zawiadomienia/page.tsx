@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { zawiadomienie, organ, rodzaj_naruszenia, samochod } from "@/db/schema";
+import { zawiadomienie, organ, rodzaj_naruszenia, samochod, samochod_punkt } from "@/db/schema";
 import { pobierzSesje } from "@/lib/auth/session";
 import { mozePrzegladacZawiadomienia } from "@/domain/wspolne/rbac";
 import { formatujDateISO, policzDniRoboczeDo, formatujCzasPolski } from "@/domain/wspolne/czas";
@@ -32,11 +32,13 @@ export default async function ZawiadomieniaListaPage({
       org: organ,
       nar: rodzaj_naruszenia,
       sam: samochod,
+      samMeta: samochod_punkt,
     })
     .from(zawiadomienie)
     .innerJoin(organ, eq(zawiadomienie.id_organu, organ.id_organu))
     .innerJoin(rodzaj_naruszenia, eq(zawiadomienie.kod_naruszenia, rodzaj_naruszenia.kod))
     .leftJoin(samochod, eq(zawiadomienie.id_samochodu, samochod.id_samochodu))
+    .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
     .orderBy(desc(zawiadomienie.id_zawiadomienia));
 
   const filtrowane = rows.filter((r) => {
@@ -129,7 +131,7 @@ export default async function ZawiadomieniaListaPage({
             Brak spraw w wybranym widoku.
           </div>
         ) : (
-          filtrowane.map(({ zaw, org, nar, sam }) => {
+          filtrowane.map(({ zaw, org, nar, sam, samMeta }) => {
             const dniRob = policzDniRoboczeDo(dzisISO, zaw.termin_odpowiedzi);
             const przedWysylka = ["ZAREJESTROWANA", "DO_WYJASNIENIA", "PRZYPISANA"].includes(
               zaw.status,
@@ -148,7 +150,7 @@ export default async function ZawiadomieniaListaPage({
                     {sam && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={pobierzZdjecieSamochodu(sam.marka, sam.model)}
+                        src={pobierzZdjecieSamochodu(sam.marka, sam.model, samMeta?.zdjecie_url)}
                         alt={sam.model}
                         className="h-full w-full object-cover"
                       />

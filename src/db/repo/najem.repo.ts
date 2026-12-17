@@ -81,18 +81,27 @@ export async function utworzRezerwacje(
   }
 
   // Walidacja dostępności pojazdu i braku kolizji terminów (rezerwacje + użycia wewnętrzne)
-  const [auto] = await db
-    .select()
+  const [autoRow] = await db
+    .select({ sam: samochod, meta: samochod_punkt })
     .from(samochod)
+    .leftJoin(samochod_punkt, eq(samochod.id_samochodu, samochod_punkt.id_samochodu))
     .where(eq(samochod.id_samochodu, wejscie.id_samochodu))
     .limit(1);
 
-  if (!auto) {
+  if (!autoRow) {
     throw new Error("Wybrany samochód nie istnieje.");
   }
-  if (auto.stan === "WYCOFANY" || auto.stan === "SERWIS") {
+  const auto = autoRow.sam;
+  if (
+    auto.stan === "WYCOFANY" ||
+    auto.stan === "SERWIS" ||
+    auto.stan === "WEWNETRZNE_UZYCIE"
+  ) {
+    const powodTekst = autoRow.meta?.powod_niedostepnosci
+      ? ` — ${autoRow.meta.powod_niedostepnosci}`
+      : "";
     throw new Error(
-      `Samochód ${auto.nr_rejestracyjny} jest obecnie niedostępny (stan: ${auto.stan}).`,
+      `Samochód ${auto.nr_rejestracyjny} jest obecnie niedostępny (${auto.stan}${powodTekst}).`,
     );
   }
 
