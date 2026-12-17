@@ -24,7 +24,7 @@ export async function GET(
 
   if (id === "demo") {
     const url = new URL(request.url);
-    sciezka = url.searchParams.get("file") || "demo-fotoradar-gitd.svg";
+    sciezka = url.searchParams.get("file") || "demo-fotoradar-gitd.png";
   } else {
     const idNum = parsujDodatnieId(id);
     if (!idNum) {

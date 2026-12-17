@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   try {
     const contentType = request.headers.get("content-type") || "";
     let payload: Record<string, unknown> = {};
-    let sciezkaSkanu = "demo-fotoradar-gitd.svg";
+    let sciezkaSkanu = "demo-fotoradar-gitd.png";
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();

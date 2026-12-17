@@ -572,13 +572,21 @@ export function KartaSprawyClient({ dane }: KartaSprawyProps) {
               />
             </button>
             {pokazSkan && (
-              <div className="border-t border-neutral-100 p-4 bg-neutral-50">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/notices/${z.id_zawiadomienia}/scan`}
-                  alt="Skan zawiadomienia"
-                  className="max-h-[480px] w-full object-contain rounded-lg"
-                />
+              <div className="border-t border-neutral-100 p-4 bg-neutral-100/70">
+                {z.sciezka_skanu.toLowerCase().endsWith(".pdf") ? (
+                  <iframe
+                    src={`/api/notices/${z.id_zawiadomienia}/scan`}
+                    title="Skan zawiadomienia PDF"
+                    className="h-[520px] w-full rounded-lg bg-white ring-1 ring-neutral-200/70"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/notices/${z.id_zawiadomienia}/scan`}
+                    alt="Skan zawiadomienia"
+                    className="max-h-[560px] w-full object-contain rounded-lg bg-white shadow-sm ring-1 ring-neutral-200/70"
+                  />
+                )}
               </div>
             )}
           </div>

@@ -1,31 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  FileUp,
-  CheckCircle2,
-  AlertTriangle,
-  Sparkles,
-} from "lucide-react";
-import { RegulaPspecBadge, StatusSprawyBadge } from "./badges";
+import { ArrowLeft, FileUp, Sparkles } from "lucide-react";
 
-interface PreviewResponse {
-  termin: {
-    termin_odpowiedzi: string;
-    regula_pspec: string;
-    opis: string;
-  } | null;
-  dopasowanie: {
-    status_docelowy: "PRZYPISANA" | "DO_WYJASNIENIA";
-    regula_pspec: string;
-    kod_powodu: string | null;
-    opis: string;
-    czas_wykonania_ms: number;
-  };
-}
+const WZORY_ZAWIADOMIEN = [
+  {
+    id: "demo-fotoradar-gitd.png",
+    label: "GITD / CANARD",
+    zrodlo: "Wzór urzędowy GITD / CANARD (gov.pl)",
+  },
+  {
+    id: "demo-bufor-straz.png",
+    label: "Straż Miejska",
+    zrodlo: "Wzór urzędowy Straży Miejskiej w Katowicach",
+  },
+  {
+    id: "demo-leasing-policja.png",
+    label: "Policja / Leasing",
+    zrodlo: "Wzór urzędowy Komendy Głównej Policji — druk Mp-18",
+  },
+] as const;
 
 export function ZawiadomienieSplitScreen({
   organy,
@@ -41,7 +37,7 @@ export function ZawiadomienieSplitScreen({
 
   const [plikSkanu, setPlikSkanu] = useState<File | null>(null);
   const [lokalnyPreviewUrl, setLokalnyPreviewUrl] = useState<string | null>(null);
-  const [demoSkan, setDemoSkan] = useState("demo-fotoradar-gitd.svg");
+  const [demoSkan, setDemoSkan] = useState<string>("demo-fotoradar-gitd.png");
 
   const [form, setForm] = useState({
     id_organu: organy[0]?.id_organu || 1,
@@ -59,8 +55,6 @@ export function ZawiadomienieSplitScreen({
     przekroczenie_kmh: "55",
   });
 
-  const [preview, setPreview] = useState<PreviewResponse | null>(null);
-  const [previewBlad, setPreviewBlad] = useState<string | null>(null);
   const [blad, setBlad] = useState<string | null>(null);
   const [zapisywanie, setZapisywanie] = useState(false);
 
@@ -73,50 +67,10 @@ export function ZawiadomienieSplitScreen({
     return dow === 0 && dzien >= 25;
   })();
 
-  useEffect(() => {
-    const timer = setTimeout(async () => {
-      if (!form.data_doreczenia || !form.nr_rej_z_pisma || !form.data_zdarzenia) return;
-      try {
-        const res = await fetch("/api/notices/preview", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            data_doreczenia: form.data_doreczenia,
-            termin_z_pisma: form.termin_z_pisma || null,
-            dni_z_pisma: form.dni_z_pisma ? Number(form.dni_z_pisma) : null,
-            nr_rej_z_pisma: form.nr_rej_z_pisma,
-            data_zdarzenia: form.data_zdarzenia,
-            godzina_zdarzenia: form.godzina_zdarzenia || null,
-            wariant_dst: form.wariant_dst,
-          }),
-        });
-        const data = await res.json();
-        if (res.ok) {
-          setPreviewBlad(null);
-          setPreview(data);
-        } else {
-          setPreview(null);
-          setPreviewBlad(data.error || "Niepoprawna data lub godzina.");
-        }
-      } catch {
-        // Ignoruj przejściowe błędy sieci
-      }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [
-    form.data_doreczenia,
-    form.termin_z_pisma,
-    form.dni_z_pisma,
-    form.nr_rej_z_pisma,
-    form.data_zdarzenia,
-    form.godzina_zdarzenia,
-    form.wariant_dst,
-  ]);
-
   function zastosujScenariuszA() {
     setPlikSkanu(null);
     setLokalnyPreviewUrl(null);
-    setDemoSkan("demo-fotoradar-gitd.svg");
+    setDemoSkan("demo-fotoradar-gitd.png");
     setForm({
       id_organu: organy.find((o) => o.typ === "GITD")?.id_organu || organy[0]?.id_organu || 1,
       sygnatura_organu: `CANARD/2026/DEMO-${Math.floor(100 + Math.random() * 899)}`,
@@ -137,7 +91,7 @@ export function ZawiadomienieSplitScreen({
   function zastosujScenariuszBBufor() {
     setPlikSkanu(null);
     setLokalnyPreviewUrl(null);
-    setDemoSkan("demo-bufor-straz.svg");
+    setDemoSkan("demo-bufor-straz.png");
     setForm({
       id_organu:
         organy.find((o) => o.typ === "STRAZ_MIEJSKA")?.id_organu || organy[0]?.id_organu || 1,
@@ -253,12 +207,8 @@ export function ZawiadomienieSplitScreen({
             </label>
           </div>
 
-          <div className="flex gap-1 text-[11px]">
-            {[
-              { id: "demo-fotoradar-gitd.svg", label: "GITD" },
-              { id: "demo-bufor-straz.svg", label: "Straż Miejska" },
-              { id: "demo-leasing-policja.svg", label: "Leasing" },
-            ].map((d) => (
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {WZORY_ZAWIADOMIEN.map((d) => (
               <button
                 key={d.id}
                 type="button"
@@ -278,61 +228,38 @@ export function ZawiadomienieSplitScreen({
             ))}
           </div>
 
-          <div className="min-h-[460px] rounded-xl border border-neutral-100 bg-neutral-50 overflow-hidden flex items-center justify-center">
+          <div className="min-h-[480px] rounded-xl border border-neutral-200/70 bg-neutral-100/70 p-2.5 overflow-hidden flex items-center justify-center">
             {plikSkanu && plikSkanu.type === "application/pdf" ? (
-              <iframe src={aktywnySkanUrl} className="h-full w-full min-h-[460px]" title="Skan PDF" />
+              <iframe src={aktywnySkanUrl} className="h-full w-full min-h-[480px] rounded-lg bg-white" title="Skan PDF" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={aktywnySkanUrl}
-                alt="Podgląd skanu"
-                className="max-h-[560px] w-full object-contain"
+                alt="Podgląd skanu zawiadomienia"
+                className="max-h-[600px] w-full object-contain rounded-lg bg-white shadow-sm ring-1 ring-neutral-200/70"
               />
             )}
           </div>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-400">
+            <span className="truncate">
+              {plikSkanu
+                ? plikSkanu.name
+                : WZORY_ZAWIADOMIEN.find((w) => w.id === demoSkan)?.zrodlo || "Podgląd pisma"}
+            </span>
+            <a
+              href={aktywnySkanUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 font-medium text-neutral-600 hover:text-neutral-900"
+            >
+              Powiększ
+            </a>
+          </div>
         </div>
 
-        {/* Prawa strona: Live wynik dopasowania + Czysty formularz */}
-        <div className="lg:col-span-7 space-y-4">
-          {previewBlad && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-700 flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{previewBlad}</span>
-            </div>
-          )}
-
-          {preview && (
-            <div
-              className={`rounded-2xl border p-4 space-y-2 ${
-                preview.dopasowanie.status_docelowy === "PRZYPISANA"
-                  ? "border-emerald-200/80 bg-emerald-50/40"
-                  : "border-amber-200/80 bg-amber-50/50"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-neutral-900">
-                  {preview.dopasowanie.status_docelowy === "PRZYPISANA" ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  ) : (
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  )}
-                  <span>
-                    Podgląd dopasowania ({preview.dopasowanie.czas_wykonania_ms} ms)
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {preview.termin && <RegulaPspecBadge regula={preview.termin.regula_pspec} />}
-                  <RegulaPspecBadge regula={preview.dopasowanie.regula_pspec} />
-                  <StatusSprawyBadge status={preview.dopasowanie.status_docelowy} />
-                </div>
-              </div>
-              <p className="text-xs text-neutral-700 leading-relaxed">
-                {preview.dopasowanie.opis}
-                {preview.termin ? ` Termin odpowiedzi: ${preview.termin.termin_odpowiedzi}.` : ""}
-              </p>
-            </div>
-          )}
-
+        {/* Prawa strona: Formularz rejestracji zawiadomienia */}
+        <div className="lg:col-span-7">
           <form
             onSubmit={onSubmit}
             className="rounded-2xl border border-neutral-200/80 bg-white p-6 space-y-6"
